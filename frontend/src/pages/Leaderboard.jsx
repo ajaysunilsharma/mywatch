@@ -3,7 +3,7 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { getWatches, getFacets, getMyVotes } from '../utils/api';
 import { parseNaturalQuery, POPULAR_PRESETS, formatPrice } from '../utils/nlFilterParser';
 import WatchCard from '../components/WatchCard';
-import heroWatchImg from '../assets/hero-watch-3d.jpg';
+import heroWatchImg from '../assets/hero-watch-swiss-3d.jpg';
 import movementBgImg from '../assets/movement-3d-bg.jpg';
 import './Leaderboard.css';
 
@@ -18,9 +18,9 @@ function Leaderboard({ user }) {
   const [layout, setLayout] = useState('grid');
   const [nlInput, setNlInput] = useState('');
   const [activePreset, setActivePreset] = useState('all');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [toast, setToast] = useState('');
 
-  // URL-synced filter state
   const filters = useMemo(() => ({
     sort: searchParams.get('sort') || 'top',
     brand: searchParams.get('brand') || '',
@@ -54,16 +54,12 @@ function Leaderboard({ user }) {
   };
 
   useEffect(() => {
-    getFacets()
-      .then((res) => setFacets(res.data))
-      .catch(() => {});
+    getFacets().then((res) => setFacets(res.data)).catch(() => {});
   }, []);
 
   useEffect(() => {
     if (user) {
-      getMyVotes()
-        .then((res) => setUserVotes(res.data || {}))
-        .catch(() => {});
+      getMyVotes().then((res) => setUserVotes(res.data || {})).catch(() => {});
     } else {
       setUserVotes({});
     }
@@ -79,8 +75,7 @@ function Leaderboard({ user }) {
         setTotalPages(res.data.totalPages || 0);
         setTotalItems(res.data.totalItems || 0);
       })
-      .catch((err) => {
-        console.error('Error loading watches:', err);
+      .catch(() => {
         if (!cancelled) setWatches([]);
       })
       .finally(() => {
@@ -132,7 +127,7 @@ function Leaderboard({ user }) {
 
   return (
     <div className="leaderboard">
-      {/* Bespoke 3D Hero */}
+      {/* White Swiss Editorial Hero with Bespoke 3D Burgundy Watch */}
       <section className="hero">
         <div
           className="hero-3d-bg"
@@ -151,6 +146,11 @@ function Leaderboard({ user }) {
               Explore iconic timepieces across every era and budget. Ask naturally, compare by style or origin, and upvote the pieces that belong in every collection.
             </p>
 
+            {/* Mobile watch showcase */}
+            <div className="hero-mobile-watch" aria-hidden="true">
+              <img src={heroWatchImg} alt="" />
+            </div>
+
             {/* Natural-language command bar */}
             <form onSubmit={handleNaturalSubmit} className="nl-bar" role="search">
               <span className="nl-spark" aria-hidden="true">✦</span>
@@ -158,11 +158,11 @@ function Leaderboard({ user }) {
                 type="text"
                 value={nlInput}
                 onChange={(e) => setNlInput(e.target.value)}
-                placeholder='Ask anything — e.g. "most loved diver under $1000" or "best Rolex"'
+                placeholder='Ask: "most loved diver under $1000" or "best Rolex"'
                 aria-label="Natural language watch filter"
               />
               <button type="submit" className="btn-primary nl-submit">
-                Filter
+                Explore
               </button>
             </form>
 
@@ -201,14 +201,9 @@ function Leaderboard({ user }) {
         </div>
       </section>
 
-      {/* Catalog & Ambient 3D Movement Backdrop */}
+      {/* Catalog Section */}
       <section className="catalog-section">
-        <div
-          className="movement-3d-ambient"
-          style={{ backgroundImage: `url(${movementBgImg})` }}
-          aria-hidden="true"
-        />
-        <div className="container catalog-inner">
+        <div className="container">
           {/* Popular Presets */}
           <div className="presets-row" role="tablist" aria-label="Popular filters">
             {POPULAR_PRESETS.map((preset) => (
@@ -223,9 +218,37 @@ function Leaderboard({ user }) {
             ))}
           </div>
 
-          {/* Crisp Structured Controls */}
+          {/* Crisp Structured Controls (collapsible on mobile) */}
           <div className="filter-panel">
-            <div className="filter-selects">
+            <div className="filter-mobile-bar">
+              <button
+                type="button"
+                className="btn-outline filter-toggle-btn"
+                onClick={() => setFiltersOpen((o) => !o)}
+                aria-expanded={filtersOpen}
+              >
+                ⚙ Filters{activeChips.length > 0 ? ` (${activeChips.length})` : ''}
+              </button>
+
+              <div className="view-toggle" role="group" aria-label="View layout">
+                <button
+                  type="button"
+                  className={layout === 'grid' ? 'active' : ''}
+                  onClick={() => setLayout('grid')}
+                >
+                  Grid
+                </button>
+                <button
+                  type="button"
+                  className={layout === 'list' ? 'active' : ''}
+                  onClick={() => setLayout('list')}
+                >
+                  List
+                </button>
+              </div>
+            </div>
+
+            <div className={`filter-selects ${filtersOpen ? 'open' : ''}`}>
               <label className="filter-field">
                 <span>Brand</span>
                 <select
@@ -340,7 +363,7 @@ function Leaderboard({ user }) {
                 )}
               </div>
 
-              <div className="view-toggle" role="group" aria-label="View layout">
+              <div className="view-toggle desktop-view-toggle" role="group" aria-label="View layout">
                 <button
                   type="button"
                   className={layout === 'grid' ? 'active' : ''}
@@ -405,10 +428,10 @@ function Leaderboard({ user }) {
                     disabled={filters.page === 0}
                     className="btn-outline"
                   >
-                    ← Previous
+                    ← Prev
                   </button>
                   <span className="page-info">
-                    Page {filters.page + 1} of {totalPages}
+                    {filters.page + 1} / {totalPages}
                   </span>
                   <button
                     onClick={() => updateFilters({ page: Math.min(totalPages - 1, filters.page + 1) })}
@@ -421,13 +444,35 @@ function Leaderboard({ user }) {
               )}
             </>
           )}
+
+          {/* Burgundy 3D Movement Exhibition Feature Card */}
+          <aside className="movement-banner">
+            <div
+              className="movement-banner-bg"
+              style={{ backgroundImage: `url(${movementBgImg})` }}
+              aria-hidden="true"
+            />
+            <div className="movement-banner-scrim" aria-hidden="true" />
+            <div className="movement-banner-content">
+              <span className="banner-eyebrow">Fair Community Ranking</span>
+              <h2>Ranked by Wilson Score — not hype or paid placement.</h2>
+              <p>
+                Every timepiece is judged on upvotes, downvotes, and real enthusiast reviews, balancing popularity with sample size so hidden gems rise beside icons.
+              </p>
+              {!user && (
+                <Link to="/signup" className="btn-banner">
+                  Join ApexDial &amp; Vote
+                </Link>
+              )}
+            </div>
+          </aside>
         </div>
       </section>
 
       {toast && (
         <div className="toast" role="status">
           {toast}{' '}
-          <Link to="/login" style={{ color: 'var(--gold-300)', fontWeight: 600, marginLeft: '0.4rem', textDecoration: 'underline' }}>
+          <Link to="/login" style={{ color: '#F4DEBA', fontWeight: 600, marginLeft: '0.35rem', textDecoration: 'underline' }}>
             Sign in →
           </Link>
         </div>

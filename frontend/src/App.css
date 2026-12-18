@@ -8,44 +8,52 @@
   flex: 1;
 }
 
+/* Signature Burgundy Footer showcasing 3D craftsmanship */
 .site-footer {
-  margin-top: 5rem;
-  border-top: 1px solid var(--border-subtle);
-  background: rgba(8, 3, 5, 0.92);
+  margin-top: 4.5rem;
+  background: var(--burgundy-900);
+  color: rgba(247, 241, 235, 0.78);
   padding: 2.5rem 0;
-  color: var(--text-muted);
-  font-size: 0.86rem;
+  border-top: 3px solid var(--gold-400);
+  font-size: 0.85rem;
 }
 
 .footer-inner {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+@media (min-width: 720px) {
+  .footer-inner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
 }
 
 .footer-brand {
   font-family: var(--font-display);
-  font-size: 1.15rem;
+  font-size: 1.25rem;
   color: var(--gold-300);
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
 }
 
 .footer-note {
-  max-width: 560px;
-  line-height: 1.5;
+  max-width: 600px;
+  line-height: 1.55;
 }
 
-/* Auth pages shared styling */
+/* Auth pages — crisp white card over burgundy 3D crown accent */
 .auth-page {
   position: relative;
-  min-height: calc(100vh - 72px);
+  min-height: calc(100vh - 68px);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 3rem 1.25rem;
+  padding: 2rem 1rem;
   overflow: hidden;
+  background: var(--burgundy-900);
 }
 
 .auth-bg {
@@ -53,15 +61,14 @@
   inset: 0;
   background-size: cover;
   background-position: center;
-  opacity: 0.28;
-  filter: saturate(0.95);
+  opacity: 0.34;
   pointer-events: none;
 }
 
 .auth-scrim {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 50% 45%, rgba(15, 6, 10, 0.55), rgba(8, 3, 5, 0.95));
+  background: radial-gradient(circle at 50% 40%, rgba(61, 10, 25, 0.45), rgba(34, 5, 14, 0.86));
   pointer-events: none;
 }
 
@@ -69,28 +76,34 @@
   position: relative;
   z-index: 2;
   width: 100%;
-  max-width: 440px;
-  background: rgba(20, 8, 13, 0.88);
-  border: 1px solid var(--border-strong);
+  max-width: 430px;
+  background: #FFFFFF;
+  border: 1px solid rgba(216, 185, 130, 0.35);
   border-radius: var(--radius-lg);
-  padding: 2.25rem;
-  backdrop-filter: blur(18px);
-  box-shadow: var(--shadow-card);
+  padding: 1.75rem 1.4rem;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
+}
+
+@media (min-width: 520px) {
+  .auth-card {
+    padding: 2.25rem;
+  }
 }
 
 .auth-card h2 {
-  font-size: 1.9rem;
-  margin-bottom: 0.4rem;
+  font-size: 1.8rem;
+  margin-bottom: 0.35rem;
+  color: var(--burgundy-800);
 }
 
 .auth-subtitle {
   color: var(--text-secondary);
-  font-size: 0.92rem;
-  margin-bottom: 1.65rem;
+  font-size: 0.9rem;
+  margin-bottom: 1.5rem;
 }
 
 .form-group {
-  margin-bottom: 1.15rem;
+  margin-bottom: 1.1rem;
 }
 
 .form-group label {
@@ -98,8 +111,7 @@
   font-size: 0.82rem;
   font-weight: 500;
   color: var(--text-secondary);
-  margin-bottom: 0.42rem;
-  letter-spacing: 0.02em;
+  margin-bottom: 0.4rem;
 }
 
 .form-group input,
@@ -113,10 +125,10 @@
   align-items: center;
   gap: 0.75rem;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  margin: 1.35rem 0;
+  margin: 1.25rem 0;
 }
 
 .auth-divider::before,
@@ -128,15 +140,15 @@
 }
 
 .auth-footer-text {
-  margin-top: 1.35rem;
+  margin-top: 1.25rem;
   text-align: center;
   color: var(--text-secondary);
-  font-size: 0.88rem;
+  font-size: 0.87rem;
 }
 
 .auth-footer-text a {
-  color: var(--gold-300);
-  font-weight: 500;
+  color: var(--burgundy-700);
+  font-weight: 600;
 }
 
 .auth-footer-text a:hover {

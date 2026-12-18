@@ -351,7 +351,7 @@ function WatchDetail({ user }) {
       {toast && (
         <div className="toast" role="status">
           {toast}{' '}
-          <Link to="/login" style={{ color: 'var(--gold-300)', fontWeight: 600, marginLeft: '0.4rem', textDecoration: 'underline' }}>
+          <Link to="/login" style={{ color: '#F4DEBA', fontWeight: 600, marginLeft: '0.4rem', textDecoration: 'underline' }}>
             Sign in →
           </Link>
         </div>
