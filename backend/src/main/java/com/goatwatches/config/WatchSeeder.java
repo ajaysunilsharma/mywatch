@@ -1,110 +1,72 @@
 package com.goatwatches.config;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.goatwatches.entity.Watch;
 import com.goatwatches.repository.WatchRepository;
-import com.opencsv.CSVReader;
-import com.opencsv.CSVReaderBuilder;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
-import org.springframework.beans.factory.annotation.Value;
 
-import java.io.InputStreamReader;
-import java.util.Arrays;
+import java.io.InputStream;
 import java.util.List;
-import java.util.Random;
 
+@Slf4j
 @Component
 public class WatchSeeder implements CommandLineRunner {
 
     private final WatchRepository watchRepository;
-    private final Random random = new Random();
-
-    @Value("${app.seeder.allowed-brands:}")
-    private String[] allowedBrands;
+    private final ObjectMapper objectMapper;
 
     @Value("${app.seeder.enabled:true}")
     private boolean seederEnabled;
 
-    public WatchSeeder(WatchRepository watchRepository) {
+    public WatchSeeder(WatchRepository watchRepository, ObjectMapper objectMapper) {
         this.watchRepository = watchRepository;
+        this.objectMapper = objectMapper;
     }
 
     @Override
     public void run(String... args) {
-        if(!seederEnabled){
-            System.out.println("Seeding is disabled via property");
+        if (!seederEnabled) {
+            log.info("Watch seeding disabled via app.seeder.enabled=false");
             return;
         }
-        seedWatches();
+        seedFromJson();
     }
 
-    private void seedWatches() {
-
+    private void seedFromJson() {
         try {
-            System.out.println("Seeding database from watches_new.csv...");
-            ClassPathResource resource = new ClassPathResource("watches_new.csv");
-            
-            // Skip header row
-            CSVReader csvReader = new CSVReaderBuilder(new InputStreamReader(resource.getInputStream()))
-                    .withSkipLines(1) 
-                    .build();
-
-            List<String[]> records = csvReader.readAll();
-            String[] modelTypes = {"Chronograph", "Diver", "Pilot", "Field", "Dress", "GMT", "Tourbillon", "Calendar", "Sport", "Automatic", "Quartz"};
-            String[] adjectives = {"Classic", "Modern", "Vintage", "Royal", "Grand", "Super", "Pro", "Master", "Elite", "Heritage"};
-
-            for (String[] record : records) {
-                // CSV Format: URL, Label
-                if (record.length < 2) continue;
-                
-                String imageUrl = record[0];
-                String brand = record[1];
-
-                // Filter by allowed brands if property is set
-                if (allowedBrands != null && allowedBrands.length > 0 && !allowedBrands[0].isEmpty()) {
-                    boolean isAllowed = Arrays.stream(allowedBrands)
-                            .map(String::trim)
-                            .anyMatch(b -> b.equalsIgnoreCase(brand.trim()));
-                    if (!isAllowed) continue;
-                }
-                
-                // Generate Random Data
-                String model = adjectives[random.nextInt(adjectives.length)] + " " + modelTypes[random.nextInt(modelTypes.length)];
-                
-                // Extract reference from URL (id parameter) to be deterministic
-                String ref;
-                int idIndex = imageUrl.indexOf("id=");
-                if (idIndex != -1) {
-                    int start = idIndex + 3;
-                    int end = imageUrl.indexOf("&", start);
-                    ref = (end != -1) ? imageUrl.substring(start, end) : imageUrl.substring(start);
-                } else {
-                    ref = imageUrl.length() > 20 ? imageUrl.substring(imageUrl.length() - 20) : imageUrl;
-                }
-
-                int year = 1980 + random.nextInt(44); // 1980 - 2023
-                String price = "$" + (500 + random.nextInt(49500));
-                String desc = "A stunning " + year + " " + brand + " " + model + ". Features exquisite craftsmanship and timeless design.";
-
-                if (!watchRepository.existsByReferenceNumber(ref)) {
-                    Watch watch = new Watch();
-                    watch.setBrand(brand);
-                    watch.setModel(model);
-                    watch.setReferenceNumber(ref);
-                    watch.setYear(year);
-                    watch.setPrice(price);
-                    watch.setThumbnailUrl(imageUrl);
-                    watch.setDescription(desc);
-                    watch.setCreatedBy("System Seeder");
-                    
-                    watchRepository.save(watch);
-                }
+            ClassPathResource resource = new ClassPathResource("seed/watches.json");
+            if (!resource.exists()) {
+                log.warn("Seed file seed/watches.json not found; skipping");
+                return;
             }
-            System.out.println("Seeding completed. Added " + records.size() + " watches.");
+            try (InputStream in = resource.getInputStream()) {
+                List<Watch> seeds = objectMapper.readValue(in, new TypeReference<>() {});
+                int inserted = 0;
+                for (Watch seed : seeds) {
+                    boolean exists = (seed.getReferenceNumber() != null && watchRepository.existsByReferenceNumber(seed.getReferenceNumber()))
+                        || watchRepository.existsByBrandIgnoreCaseAndModelIgnoreCase(seed.getBrand(), seed.getModel());
+                    if (!exists) {
+                        seed.setId(null);
+                        if (seed.getCreatedBy() == null) seed.setCreatedBy("ApexDial Curator");
+                        if (seed.getNetVotes() == null) seed.setNetVotes(0);
+                        if (seed.getUpvotes() == null) seed.setUpvotes(0);
+                        if (seed.getDownvotes() == null) seed.setDownvotes(0);
+                        if (seed.getRankingScore() == null) seed.setRankingScore(0.0);
+                        if (seed.getSystemRank() == null) seed.setSystemRank(0);
+                        if (seed.getReviewCount() == null) seed.setReviewCount(0);
+                        watchRepository.save(seed);
+                        inserted++;
+                    }
+                }
+                log.info("Seeded {} new curated watches ({} total in catalog).", inserted, seeds.size());
+            }
         } catch (Exception e) {
-            System.err.println("Failed to seed watches: " + e.getMessage());
-            e.printStackTrace();
+            log.error("Failed to seed watches from seed/watches.json: {}", e.getMessage(), e);
         }
     }
 }

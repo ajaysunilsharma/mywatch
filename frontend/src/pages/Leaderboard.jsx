@@ -1,120 +1,437 @@
-import { useState, useEffect } from 'react';
-import { getWatches } from '../utils/api';
+import { useState, useEffect, useMemo } from 'react';
+import { useSearchParams, Link } from 'react-router-dom';
+import { getWatches, getFacets, getMyVotes } from '../utils/api';
+import { parseNaturalQuery, POPULAR_PRESETS, formatPrice } from '../utils/nlFilterParser';
 import WatchCard from '../components/WatchCard';
+import heroWatchImg from '../assets/hero-watch-3d.jpg';
+import movementBgImg from '../assets/movement-3d-bg.jpg';
 import './Leaderboard.css';
 
 function Leaderboard({ user }) {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [watches, setWatches] = useState([]);
+  const [facets, setFacets] = useState({ brands: [], styles: [], movements: [], countries: [], totalWatches: 0 });
+  const [userVotes, setUserVotes] = useState({});
   const [loading, setLoading] = useState(true);
-  const [sort, setSort] = useState('top');
-  const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
+  const [totalItems, setTotalItems] = useState(0);
+  const [layout, setLayout] = useState('grid');
+  const [nlInput, setNlInput] = useState('');
+  const [activePreset, setActivePreset] = useState('all');
+  const [toast, setToast] = useState('');
+
+  // URL-synced filter state
+  const filters = useMemo(() => ({
+    sort: searchParams.get('sort') || 'top',
+    brand: searchParams.get('brand') || '',
+    style: searchParams.get('style') || '',
+    movement: searchParams.get('movement') || '',
+    country: searchParams.get('country') || '',
+    minPrice: searchParams.get('minPrice') || '',
+    maxPrice: searchParams.get('maxPrice') || '',
+    q: searchParams.get('q') || '',
+    page: parseInt(searchParams.get('page') || '0', 10) || 0,
+  }), [searchParams]);
+
+  const updateFilters = (patch, presetId = null) => {
+    const next = new URLSearchParams(searchParams);
+    Object.entries(patch).forEach(([k, v]) => {
+      if (v === undefined || v === null || v === '') next.delete(k);
+      else next.set(k, String(v));
+    });
+    if (!('page' in patch)) next.delete('page');
+    setSearchParams(next);
+    if (presetId !== null) setActivePreset(presetId);
+  };
+
+  const replaceFilters = (nextFilters, presetId = 'custom') => {
+    const next = new URLSearchParams();
+    Object.entries(nextFilters).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') next.set(k, String(v));
+    });
+    setSearchParams(next);
+    setActivePreset(presetId);
+  };
 
   useEffect(() => {
-    loadWatches();
-  }, [sort, page]);
+    getFacets()
+      .then((res) => setFacets(res.data))
+      .catch(() => {});
+  }, []);
 
-  const loadWatches = async () => {
-    setLoading(true);
-    try {
-      const response = await getWatches(sort, page, 20);
-      setWatches(response.data.watches);
-      setTotalPages(response.data.totalPages);
-    } catch (error) {
-      console.error('Error loading watches:', error);
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    if (user) {
+      getMyVotes()
+        .then((res) => setUserVotes(res.data || {}))
+        .catch(() => {});
+    } else {
+      setUserVotes({});
     }
+  }, [user]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    getWatches({ ...filters, size: 24 })
+      .then((res) => {
+        if (cancelled) return;
+        setWatches(res.data.watches || []);
+        setTotalPages(res.data.totalPages || 0);
+        setTotalItems(res.data.totalItems || 0);
+      })
+      .catch((err) => {
+        console.error('Error loading watches:', err);
+        if (!cancelled) setWatches([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [filters]);
+
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 3200);
   };
 
-  const handleVoteUpdate = (updatedWatch) => {
-    setWatches(prevWatches => 
-      prevWatches.map(w => w.id === updatedWatch.id ? updatedWatch : w)
-    );
+  const handleNaturalSubmit = (e) => {
+    e.preventDefault();
+    if (!nlInput.trim()) {
+      replaceFilters({}, 'all');
+      return;
+    }
+    const parsed = parseNaturalQuery(nlInput, facets.brands || []);
+    replaceFilters({ sort: 'top', ...parsed }, 'custom');
   };
 
-  const handleDelete = (deletedWatchId) => {
-    setWatches(prevWatches => prevWatches.filter(w => w.id !== deletedWatchId));
+  const handlePresetClick = (preset) => {
+    setNlInput(preset.id === 'all' ? '' : preset.label);
+    replaceFilters(preset.filters, preset.id);
   };
+
+  const handleVoteUpdate = (updatedWatch, newUserVote) => {
+    setWatches((prev) => prev.map((w) => (w.id === updatedWatch.id ? updatedWatch : w)));
+    setUserVotes((prev) => ({ ...prev, [updatedWatch.id]: newUserVote }));
+  };
+
+  const handleDelete = (deletedId) => {
+    setWatches((prev) => prev.filter((w) => w.id !== deletedId));
+    setTotalItems((n) => Math.max(0, n - 1));
+  };
+
+  const activeChips = [];
+  if (filters.brand) activeChips.push({ key: 'brand', label: `Brand: ${filters.brand}` });
+  if (filters.style) activeChips.push({ key: 'style', label: `Style: ${filters.style}` });
+  if (filters.movement) activeChips.push({ key: 'movement', label: `Movement: ${filters.movement}` });
+  if (filters.country) activeChips.push({ key: 'country', label: `Origin: ${filters.country}` });
+  if (filters.minPrice) activeChips.push({ key: 'minPrice', label: `Min ${formatPrice(filters.minPrice)}` });
+  if (filters.maxPrice) activeChips.push({ key: 'maxPrice', label: `Under ${formatPrice(filters.maxPrice)}` });
+  if (filters.q) activeChips.push({ key: 'q', label: `“${filters.q}”` });
+
+  const startRank = filters.page * 24 + 1;
 
   return (
     <div className="leaderboard">
-      <div className="hero">
-        <div className="container">
-          <h1>The Greatest Watches of All Time</h1>
-          <p>Community-curated leaderboard of the most iconic timepieces</p>
-        </div>
-      </div>
+      {/* Bespoke 3D Hero */}
+      <section className="hero">
+        <div
+          className="hero-3d-bg"
+          style={{ backgroundImage: `url(${heroWatchImg})` }}
+          aria-hidden="true"
+        />
+        <div className="hero-scrim" aria-hidden="true" />
+        <div className="container hero-inner">
+          <div className="hero-copy">
+            <span className="hero-eyebrow">Community-Ranked Horology</span>
+            <h1>
+              The Greatest Watches,<br />
+              <span>Ranked by Enthusiasts.</span>
+            </h1>
+            <p className="hero-lead">
+              Explore iconic timepieces across every era and budget. Ask naturally, compare by style or origin, and upvote the pieces that belong in every collection.
+            </p>
 
-      <div className="container">
-        <div className="controls">
-          <div className="sort-controls">
-            <button 
-              className={sort === 'top' ? 'sort-btn active' : 'sort-btn'}
-              onClick={() => { setSort('top'); setPage(0); }}
-            >
-              Top Rated
-            </button>
-            <button
-              className={sort === 'reviews' ? 'sort-btn active' : 'sort-btn'}
-              onClick={() => { setSort('reviews'); setPage(0); }}
-            >
-              Most Reviewed
-            </button>
-            <button
-              className={sort === 'all' ? 'sort-btn active' : 'sort-btn'}
-              onClick={() => { setSort('all'); setPage(0); }}
-            >
-              All Watches
-            </button>
-          </div>
-        </div>
+            {/* Natural-language command bar */}
+            <form onSubmit={handleNaturalSubmit} className="nl-bar" role="search">
+              <span className="nl-spark" aria-hidden="true">✦</span>
+              <input
+                type="text"
+                value={nlInput}
+                onChange={(e) => setNlInput(e.target.value)}
+                placeholder='Ask anything — e.g. "most loved diver under $1000" or "best Rolex"'
+                aria-label="Natural language watch filter"
+              />
+              <button type="submit" className="btn-primary nl-submit">
+                Filter
+              </button>
+            </form>
 
-        {loading ? (
-          <div className="loading">Loading watches...</div>
-        ) : watches.length === 0 ? (
-          <div className="empty-state">
-            <h2>No watches found!</h2>
-            <p>Try changing the filter or add a new watch.</p>
-          </div>
-        ) : (
-          <>
-            <div className="watches-grid">
-              {watches.map(watch => (
-                <WatchCard 
-                  key={watch.id} 
-                  watch={watch} 
-                  onVoteUpdate={handleVoteUpdate}
-                  onDelete={handleDelete}
-                  user={user}
-                />
+            <div className="hero-examples">
+              <span>Try:</span>
+              {['most loved diver under $1000', 'best Rolex', 'Japanese icons under $800', 'Holy Trinity'].map((ex) => (
+                <button
+                  key={ex}
+                  type="button"
+                  className="example-link"
+                  onClick={() => {
+                    setNlInput(ex);
+                    replaceFilters({ sort: 'top', ...parseNaturalQuery(ex, facets.brands || []) }, 'custom');
+                  }}
+                >
+                  {ex}
+                </button>
               ))}
             </div>
 
-            {totalPages > 1 && (
-              <div className="pagination">
-                <button 
-                  onClick={() => setPage(p => Math.max(0, p - 1))} 
-                  disabled={page === 0}
-                  className="btn-outline"
+            <div className="hero-stats">
+              <div className="stat-item">
+                <strong>{facets.totalWatches || totalItems || '—'}</strong>
+                <span>Curated Icons</span>
+              </div>
+              <div className="stat-item">
+                <strong>{facets.brands?.length || '—'}</strong>
+                <span>Maisons</span>
+              </div>
+              <div className="stat-item">
+                <strong>Wilson</strong>
+                <span>Fair Ranking</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Catalog & Ambient 3D Movement Backdrop */}
+      <section className="catalog-section">
+        <div
+          className="movement-3d-ambient"
+          style={{ backgroundImage: `url(${movementBgImg})` }}
+          aria-hidden="true"
+        />
+        <div className="container catalog-inner">
+          {/* Popular Presets */}
+          <div className="presets-row" role="tablist" aria-label="Popular filters">
+            {POPULAR_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className={`preset-pill ${activePreset === preset.id ? 'active' : ''}`}
+                onClick={() => handlePresetClick(preset)}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Crisp Structured Controls */}
+          <div className="filter-panel">
+            <div className="filter-selects">
+              <label className="filter-field">
+                <span>Brand</span>
+                <select
+                  value={filters.brand.includes(',') ? '' : filters.brand}
+                  onChange={(e) => updateFilters({ brand: e.target.value }, 'custom')}
                 >
-                  Previous
-                </button>
-                <span className="page-info">
-                  Page {page + 1} of {totalPages}
+                  <option value="">All brands</option>
+                  {(facets.brands || []).map((b) => (
+                    <option key={b} value={b}>{b}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="filter-field">
+                <span>Style</span>
+                <select
+                  value={filters.style}
+                  onChange={(e) => updateFilters({ style: e.target.value }, 'custom')}
+                >
+                  <option value="">All styles</option>
+                  {(facets.styles || []).map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="filter-field">
+                <span>Movement</span>
+                <select
+                  value={filters.movement}
+                  onChange={(e) => updateFilters({ movement: e.target.value }, 'custom')}
+                >
+                  <option value="">Any movement</option>
+                  {(facets.movements || []).map((m) => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="filter-field">
+                <span>Origin</span>
+                <select
+                  value={filters.country}
+                  onChange={(e) => updateFilters({ country: e.target.value }, 'custom')}
+                >
+                  <option value="">Anywhere</option>
+                  {(facets.countries || []).map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="filter-field">
+                <span>Max Price</span>
+                <select
+                  value={filters.maxPrice}
+                  onChange={(e) => updateFilters({ maxPrice: e.target.value }, 'custom')}
+                >
+                  <option value="">Any budget</option>
+                  <option value="250">Under $250</option>
+                  <option value="500">Under $500</option>
+                  <option value="1000">Under $1,000</option>
+                  <option value="2500">Under $2,500</option>
+                  <option value="5000">Under $5,000</option>
+                  <option value="10000">Under $10,000</option>
+                  <option value="25000">Under $25,000</option>
+                </select>
+              </label>
+
+              <label className="filter-field">
+                <span>Sort</span>
+                <select
+                  value={filters.sort}
+                  onChange={(e) => updateFilters({ sort: e.target.value })}
+                >
+                  <option value="top">Top Rated (Wilson)</option>
+                  <option value="popular">Most Upvoted</option>
+                  <option value="reviews">Most Reviewed</option>
+                  <option value="price_asc">Price: Low → High</option>
+                  <option value="price_desc">Price: High → Low</option>
+                  <option value="newest">Newest Added</option>
+                </select>
+              </label>
+            </div>
+
+            <div className="filter-meta-row">
+              <div className="active-chips">
+                <span className="result-count">
+                  {loading ? 'Updating…' : `${totalItems} timepiece${totalItems === 1 ? '' : 's'}`}
                 </span>
-                <button 
-                  onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))} 
-                  disabled={page >= totalPages - 1}
-                  className="btn-outline"
+                {activeChips.map((chip) => (
+                  <button
+                    key={chip.key}
+                    type="button"
+                    className="active-chip"
+                    onClick={() => updateFilters({ [chip.key]: '' }, 'custom')}
+                  >
+                    {chip.label} <span>×</span>
+                  </button>
+                ))}
+                {activeChips.length > 0 && (
+                  <button
+                    type="button"
+                    className="clear-chips-btn"
+                    onClick={() => {
+                      setNlInput('');
+                      replaceFilters({}, 'all');
+                    }}
+                  >
+                    Clear all
+                  </button>
+                )}
+              </div>
+
+              <div className="view-toggle" role="group" aria-label="View layout">
+                <button
+                  type="button"
+                  className={layout === 'grid' ? 'active' : ''}
+                  onClick={() => setLayout('grid')}
                 >
-                  Next
+                  Grid
+                </button>
+                <button
+                  type="button"
+                  className={layout === 'list' ? 'active' : ''}
+                  onClick={() => setLayout('list')}
+                >
+                  Leaderboard
                 </button>
               </div>
-            )}
-          </>
-        )}
-      </div>
+            </div>
+          </div>
+
+          {/* Results */}
+          {loading ? (
+            <div className="loading-screen">
+              <div className="spinner" />
+              <span>Curating leaderboard…</span>
+            </div>
+          ) : watches.length === 0 ? (
+            <div className="empty-state">
+              <h2>No watches match those filters</h2>
+              <p>Try widening your budget or clearing a brand filter.</p>
+              <button
+                type="button"
+                className="btn-outline"
+                onClick={() => {
+                  setNlInput('');
+                  replaceFilters({}, 'all');
+                }}
+              >
+                Reset filters
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className={layout === 'grid' ? 'watches-grid' : 'watches-list'}>
+                {watches.map((watch, idx) => (
+                  <WatchCard
+                    key={watch.id}
+                    watch={watch}
+                    rank={startRank + idx}
+                    userVote={userVotes[watch.id] || 0}
+                    onVoteUpdate={handleVoteUpdate}
+                    onAuthRequired={showToast}
+                    onDelete={handleDelete}
+                    user={user}
+                    layout={layout}
+                  />
+                ))}
+              </div>
+
+              {totalPages > 1 && (
+                <div className="pagination">
+                  <button
+                    onClick={() => updateFilters({ page: Math.max(0, filters.page - 1) })}
+                    disabled={filters.page === 0}
+                    className="btn-outline"
+                  >
+                    ← Previous
+                  </button>
+                  <span className="page-info">
+                    Page {filters.page + 1} of {totalPages}
+                  </span>
+                  <button
+                    onClick={() => updateFilters({ page: Math.min(totalPages - 1, filters.page + 1) })}
+                    disabled={filters.page >= totalPages - 1}
+                    className="btn-outline"
+                  >
+                    Next →
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+
+      {toast && (
+        <div className="toast" role="status">
+          {toast}{' '}
+          <Link to="/login" style={{ color: 'var(--gold-300)', fontWeight: 600, marginLeft: '0.4rem', textDecoration: 'underline' }}>
+            Sign in →
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

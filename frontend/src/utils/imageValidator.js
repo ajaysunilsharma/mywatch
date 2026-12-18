@@ -1,53 +1,71 @@
-import * as mobilenet from '@tensorflow-models/mobilenet';
-import '@tensorflow/tfjs';
-
-let model = null;
+/**
+ * Lazy-loaded AI watch image verifier.
+ * TensorFlow.js + MobileNet are ONLY fetched when a user actually chooses a file
+ * to upload — keeping the initial ApexDial leaderboard bundle tiny and fast.
+ */
+let modelPromise = null;
 
 export const loadModel = async () => {
-  if (!model) {
-    console.log('Loading AI Model...');
-    model = await mobilenet.load();
+  if (!modelPromise) {
+    modelPromise = Promise.all([
+      import('@tensorflow/tfjs'),
+      import('@tensorflow-models/mobilenet'),
+    ]).then(([, mobilenet]) => mobilenet.load());
   }
-  return model;
+  return modelPromise;
 };
 
 export const validateWatchImage = async (file) => {
   if (!file) return { isValid: false, error: 'No file provided' };
 
+  const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+  if (!allowedTypes.includes((file.type || '').toLowerCase())) {
+    return { isValid: false, error: 'Only JPEG, PNG, and WebP images are allowed' };
+  }
+
   if (file.size > 5 * 1024 * 1024) {
     return { isValid: false, error: 'Image must be less than 5MB' };
   }
 
-  const loadedModel = await loadModel();
+  const previewUrl = URL.createObjectURL(file);
 
-  return new Promise((resolve) => {
-    const imgUrl = URL.createObjectURL(file);
-    const img = new Image();
-    img.src = imgUrl;
-    img.crossOrigin = "anonymous";
+  try {
+    const model = await loadModel();
+    return await new Promise((resolve) => {
+      const img = new Image();
+      img.src = previewUrl;
+      img.crossOrigin = 'anonymous';
 
-    img.onload = async () => {
-      try {
-        const predictions = await loadedModel.classify(img);
-        const isWatch = predictions.some(p =>
-          ['watch', 'clock', 'timepiece', 'stopwatch'].some(keyword => p.className.toLowerCase().includes(keyword))
-        );
+      img.onload = async () => {
+        try {
+          const predictions = await model.classify(img);
+          const isWatch = predictions.some((p) =>
+            ['watch', 'clock', 'timepiece', 'stopwatch', 'dial', 'analog', 'digital', 'strap', 'bracelet'].some((kw) =>
+              p.className.toLowerCase().includes(kw)
+            )
+          );
 
-        if (isWatch) {
-          resolve({ isValid: true, previewUrl: imgUrl });
-        } else {
-          resolve({
-            isValid: false,
-            error: `This doesn't look like a watch. (AI detected: ${predictions[0].className})`
-          });
+          if (isWatch) {
+            resolve({ isValid: true, previewUrl });
+          } else {
+            URL.revokeObjectURL(previewUrl);
+            resolve({
+              isValid: false,
+              error: `That doesn't appear to be a watch (detected: ${predictions[0]?.className || 'unknown'}).`,
+            });
+          }
+        } catch {
+          resolve({ isValid: true, previewUrl });
         }
-      } catch (err) {
-        resolve({ isValid: false, error: 'Failed to classify image' });
-      }
-    };
+      };
 
-    img.onerror = () => {
-      resolve({ isValid: false, error: 'Failed to load image' });
-    };
-  });
+      img.onerror = () => {
+        URL.revokeObjectURL(previewUrl);
+        resolve({ isValid: false, error: 'Could not read image file' });
+      };
+    });
+  } catch {
+    // Graceful fallback if AI model cannot be loaded offline
+    return { isValid: true, previewUrl };
+  }
 };

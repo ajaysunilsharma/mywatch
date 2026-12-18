@@ -6,10 +6,13 @@ import com.goatwatches.entity.Watch;
 import com.goatwatches.repository.ReviewRepository;
 import com.goatwatches.repository.VoteRepository;
 import com.goatwatches.repository.WatchRepository;
+import jakarta.persistence.criteria.Predicate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -17,56 +20,189 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 
 @Service
 public class WatchService {
-    
+
     @Autowired
     private WatchRepository watchRepository;
-    
+
     @Autowired
     private ReviewRepository reviewRepository;
-    
+
     @Autowired
     private VoteRepository voteRepository;
-    
+
     @Autowired
     private FileStorageService fileStorageService;
 
     @Autowired
     private AuthService authService;
 
-    public Page<Watch> getWatches(String sort, int page, int size) {
-        Pageable pageable = PageRequest.of(page, size);
-        
-        return switch (sort != null ? sort : "top") {
-            case "all" -> watchRepository.findAllByOrderByReviewCountDescNetVotesDesc(pageable);
-            case "reviews" -> watchRepository.findByReviewCountGreaterThanOrderByReviewCountDesc(0, pageable);
-            default -> watchRepository.findTopRatedWatches(pageable);
+    public Page<Watch> getWatches(
+            String sortKey,
+            String brand,
+            String style,
+            String movement,
+            String country,
+            Double minPrice,
+            Double maxPrice,
+            String query,
+            int page,
+            int size) {
+
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        int safePage = Math.max(page, 0);
+
+        Sort sort = switch (sortKey != null ? sortKey.toLowerCase() : "top") {
+            case "reviews" -> Sort.by(Sort.Order.desc("reviewCount"), Sort.Order.desc("rankingScore"), Sort.Order.desc("netVotes"));
+            case "price_asc" -> Sort.by(Sort.Order.asc("priceUsd").nullsLast(), Sort.Order.desc("rankingScore"));
+            case "price_desc" -> Sort.by(Sort.Order.desc("priceUsd").nullsLast(), Sort.Order.desc("rankingScore"));
+            case "newest" -> Sort.by(Sort.Order.desc("createdAt"));
+            case "popular" -> Sort.by(Sort.Order.desc("upvotes"), Sort.Order.desc("rankingScore"));
+            default -> Sort.by(
+                Sort.Order.desc("rankingScore"),
+                Sort.Order.desc("netVotes"),
+                Sort.Order.asc("systemRank"),
+                Sort.Order.asc("brand")
+            );
         };
+
+        Pageable pageable = PageRequest.of(safePage, safeSize, sort);
+
+        Specification<Watch> spec = (root, criteriaQuery, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            if (brand != null && !brand.isBlank()) {
+                List<String> brands = Arrays.stream(brand.split(","))
+                    .map(s -> s.trim().toLowerCase())
+                    .filter(s -> !s.isEmpty())
+                    .toList();
+                if (!brands.isEmpty()) {
+                    predicates.add(cb.lower(root.get("brand")).in(brands));
+                }
+            }
+
+            if (style != null && !style.isBlank()) {
+                List<String> styles = Arrays.stream(style.split(","))
+                    .map(s -> s.trim().toLowerCase())
+                    .filter(s -> !s.isEmpty())
+                    .toList();
+                if (!styles.isEmpty()) {
+                    predicates.add(cb.lower(root.get("style")).in(styles));
+                }
+            }
+
+            if (movement != null && !movement.isBlank()) {
+                List<String> movements = Arrays.stream(movement.split(","))
+                    .map(s -> s.trim().toLowerCase())
+                    .filter(s -> !s.isEmpty())
+                    .toList();
+                if (!movements.isEmpty()) {
+                    predicates.add(cb.lower(root.get("movement")).in(movements));
+                }
+            }
+
+            if (country != null && !country.isBlank()) {
+                List<String> countries = Arrays.stream(country.split(","))
+                    .map(s -> s.trim().toLowerCase())
+                    .filter(s -> !s.isEmpty())
+                    .toList();
+                if (!countries.isEmpty()) {
+                    predicates.add(cb.lower(root.get("originCountry")).in(countries));
+                }
+            }
+
+            if (minPrice != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("priceUsd"), minPrice));
+            }
+
+            if (maxPrice != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("priceUsd"), maxPrice));
+            }
+
+            if (query != null && !query.isBlank()) {
+                String pattern = "%" + query.trim().toLowerCase() + "%";
+                Predicate byBrand = cb.like(cb.lower(root.get("brand")), pattern);
+                Predicate byModel = cb.like(cb.lower(root.get("model")), pattern);
+                Predicate byStyle = cb.like(cb.lower(cb.coalesce(root.get("style"), "")), pattern);
+                Predicate byDesc = cb.like(cb.lower(cb.coalesce(root.get("description"), "")), pattern);
+                Predicate byCountry = cb.like(cb.lower(cb.coalesce(root.get("originCountry"), "")), pattern);
+                predicates.add(cb.or(byBrand, byModel, byStyle, byDesc, byCountry));
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        return watchRepository.findAll(spec, pageable);
     }
-    
+
+    public Map<String, Object> getFacets() {
+        Map<String, Object> facets = new LinkedHashMap<>();
+        facets.put("brands", watchRepository.findDistinctBrands());
+        facets.put("styles", watchRepository.findDistinctStyles());
+        facets.put("movements", watchRepository.findDistinctMovements());
+        facets.put("countries", watchRepository.findDistinctCountries());
+        facets.put("minPrice", watchRepository.findMinPrice());
+        facets.put("maxPrice", watchRepository.findMaxPrice());
+        facets.put("totalWatches", watchRepository.count());
+        return facets;
+    }
+
+    public Map<String, Integer> getUserVotes(String voterToken) {
+        if (voterToken == null || voterToken.isBlank()) return Map.of();
+        Map<String, Integer> votes = new HashMap<>();
+        for (Vote v : voteRepository.findByVoterToken(voterToken)) {
+            votes.put(v.getWatchId(), v.getVoteValue());
+        }
+        return votes;
+    }
+
     public Optional<Watch> getWatch(String id) {
         return watchRepository.findById(id);
     }
-    
+
     public Watch createWatch(Watch watch) {
         if (watchRepository.existsByBrandIgnoreCaseAndModelIgnoreCase(
-            watch.getBrand(), watch.getModel())) {
+                watch.getBrand(), watch.getModel())) {
             throw new IllegalArgumentException("Watch already exists");
         }
         return watchRepository.save(watch);
     }
 
-    public Watch createWatch(String brand, String model, Integer year, String description, String createdBy, MultipartFile image) throws IOException {
+    public Watch createWatch(
+            String brand,
+            String model,
+            String style,
+            String movement,
+            String originCountry,
+            Double priceUsd,
+            String referenceNumber,
+            Integer year,
+            String description,
+            String youtubeUrl,
+            String createdBy,
+            String imageAuthor,
+            String imageLicense,
+            MultipartFile image) throws IOException {
+
         Watch watch = new Watch();
-        watch.setBrand(brand);
-        watch.setModel(model);
+        watch.setBrand(brand.trim());
+        watch.setModel(model.trim());
+        watch.setStyle(style);
+        watch.setMovement(movement);
+        watch.setOriginCountry(originCountry);
+        watch.setPriceUsd(priceUsd);
+        if (referenceNumber != null && !referenceNumber.isBlank()) {
+            watch.setReferenceNumber(referenceNumber.trim());
+        }
         watch.setYear(year);
-        watch.setDescription(description);
-        watch.setCreatedBy(createdBy != null ? createdBy : "Anonymous");
+        watch.setDescription(description.trim());
+        watch.setYoutubeUrl(youtubeUrl);
+        watch.setImageAuthor(imageAuthor);
+        watch.setImageLicense(imageLicense != null && !imageLicense.isBlank() ? imageLicense : "Community Upload");
+        watch.setCreatedBy(createdBy != null && !createdBy.isBlank() ? createdBy : "ApexDial");
 
         if (image != null && !image.isEmpty()) {
             String imageUrl = fileStorageService.storeFile(image);
@@ -75,16 +211,16 @@ public class WatchService {
 
         return createWatch(watch);
     }
-    
+
     @Transactional
     public void deleteWatch(String id) {
         Watch watch = watchRepository.findById(id)
             .orElseThrow(() -> new IllegalArgumentException("Watch not found"));
-        
+
         if (watch.getThumbnailUrl() != null) {
             fileStorageService.deleteFile(watch.getThumbnailUrl());
         }
-        
+
         Page<Review> reviews = reviewRepository.findByWatchIdOrderByCreatedAtDesc(
             id, PageRequest.of(0, 1000));
         for (Review review : reviews) {
@@ -92,40 +228,32 @@ public class WatchService {
                 fileStorageService.deleteFile(review.getImageUrl());
             }
         }
-        
+
         reviewRepository.deleteAll(reviews);
-        voteRepository.deleteAll(voteRepository.findAll().stream()
-            .filter(v -> v.getWatchId().equals(id))
-            .toList());
+        voteRepository.deleteAll(voteRepository.findByWatchId(id));
         watchRepository.delete(watch);
     }
-    
+
     public Page<Review> getReviews(String watchId, int page, int size) {
         return reviewRepository.findByWatchIdOrderByCreatedAtDesc(
             watchId, PageRequest.of(page, size));
     }
-    
+
     @Transactional
     public Review createReview(Review review) {
         Watch watch = watchRepository.findById(review.getWatchId())
             .orElseThrow(() -> new IllegalArgumentException("Watch not found"));
 
         Review savedReview = reviewRepository.save(review);
-
-        // Update review count
-        if (watch.getReviewCount() == null) {
-            watch.setReviewCount(0);
-        }
-        watch.setReviewCount(watch.getReviewCount() + 1);
+        watch.setReviewCount((watch.getReviewCount() == null ? 0 : watch.getReviewCount()) + 1);
         watchRepository.save(watch);
-
         return savedReview;
     }
 
     @Transactional
     public Review createReview(String id, String content, MultipartFile image) throws IOException {
-        if (content.length() > 1000) {
-            throw new IllegalArgumentException("Review must be 1000 characters or less");
+        if (content == null || content.isBlank() || content.length() > 1000) {
+            throw new IllegalArgumentException("Review must be between 1 and 1000 characters");
         }
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         var response = authService.getCurrentUser(authentication);
@@ -133,7 +261,7 @@ public class WatchService {
         Review review = new Review();
         review.setWatchId(id);
         review.setAuthorName(response.getUsername());
-        review.setContent(content);
+        review.setContent(content.trim());
 
         if (image != null && !image.isEmpty()) {
             String imageUrl = fileStorageService.storeFile(image);
@@ -142,138 +270,127 @@ public class WatchService {
 
         return createReview(review);
     }
-    
+
     @Transactional
     public void deleteReview(String id) {
         Review review = reviewRepository.findById(id)
             .orElseThrow(() -> new IllegalArgumentException("Review not found"));
-        
+
         if (review.getImageUrl() != null) {
             fileStorageService.deleteFile(review.getImageUrl());
         }
-        
-        // Update review count
+
         watchRepository.findById(review.getWatchId()).ifPresent(watch -> {
-            if (watch.getReviewCount() == null) {
-                watch.setReviewCount(0);
-            }
-            watch.setReviewCount(Math.max(0, watch.getReviewCount() - 1));
+            int current = watch.getReviewCount() == null ? 0 : watch.getReviewCount();
+            watch.setReviewCount(Math.max(0, current - 1));
             watchRepository.save(watch);
         });
 
         reviewRepository.delete(review);
     }
-    
+
     public long getReviewCount(String watchId) {
         return reviewRepository.countByWatchId(watchId);
     }
-    
+
     @Transactional
-    public Watch vote(String watchId, String voterToken, int voteValue) {
+    public Map<String, Object> vote(String watchId, String voterToken, int voteValue) {
         Watch watch = watchRepository.findById(watchId)
             .orElseThrow(() -> new IllegalArgumentException("Watch not found"));
-        
-        // Initialize null vote counts
+
         if (watch.getUpvotes() == null) watch.setUpvotes(0);
         if (watch.getDownvotes() == null) watch.setDownvotes(0);
+        if (watch.getNetVotes() == null) watch.setNetVotes(0);
 
         Optional<Vote> existingVote = voteRepository.findByWatchIdAndVoterToken(watchId, voterToken);
-        Vote vote = null;
+        int userVote;
 
         if (existingVote.isPresent()) {
-            vote = existingVote.get();
+            Vote vote = existingVote.get();
             int oldValue = vote.getVoteValue();
 
-            // upvoting after an upvote or downvoting after a downvote
             if (oldValue == voteValue) {
-                return watch;
+                // Toggle off repeated click
+                voteRepository.delete(vote);
+                if (oldValue == 1) watch.setUpvotes(Math.max(0, watch.getUpvotes() - 1));
+                else watch.setDownvotes(Math.max(0, watch.getDownvotes() - 1));
+                watch.setNetVotes(watch.getUpvotes() - watch.getDownvotes());
+                userVote = 0;
+            } else {
+                vote.setVoteValue(voteValue);
+                voteRepository.save(vote);
+                if (oldValue == 1) watch.setUpvotes(Math.max(0, watch.getUpvotes() - 1));
+                else watch.setDownvotes(Math.max(0, watch.getDownvotes() - 1));
+                if (voteValue == 1) watch.setUpvotes(watch.getUpvotes() + 1);
+                else watch.setDownvotes(watch.getDownvotes() + 1);
+                watch.setNetVotes(watch.getUpvotes() - watch.getDownvotes());
+                userVote = voteValue;
             }
-            
-            vote.setVoteValue(voteValue);
-            voteRepository.save(vote);
-            
-            // Update upvotes/downvotes
-            if (oldValue == 1) {
-                watch.setUpvotes(Math.max(0, watch.getUpvotes() - 1));
-            } else if (oldValue == -1) {
-                watch.setDownvotes(Math.max(0, watch.getDownvotes() - 1));
-            }
-
-            if (voteValue == 1) {
-                watch.setUpvotes(watch.getUpvotes() + 1);
-            } else if (voteValue == -1) {
-                watch.setDownvotes(watch.getDownvotes() + 1);
-            }
-
-            int netChange = voteValue - oldValue;
-            watch.setNetVotes(watch.getNetVotes() + netChange);
         } else {
-            vote = new Vote();
+            Vote vote = new Vote();
             vote.setWatchId(watchId);
             vote.setVoterToken(voterToken);
             vote.setVoteValue(voteValue);
             voteRepository.save(vote);
-            
-            if (voteValue == 1) {
-                watch.setUpvotes(watch.getUpvotes() + 1);
-            } else if (voteValue == -1) {
-                watch.setDownvotes(watch.getDownvotes() + 1);
-            }
 
-            watch.setNetVotes(watch.getNetVotes() + voteValue);
+            if (voteValue == 1) watch.setUpvotes(watch.getUpvotes() + 1);
+            else watch.setDownvotes(watch.getDownvotes() + 1);
+            watch.setNetVotes(watch.getUpvotes() - watch.getDownvotes());
+            userVote = voteValue;
         }
 
-        // Calculate Wilson Score
         watch.setRankingScore(calculateWilsonScore(watch.getUpvotes(), watch.getDownvotes()));
-        
-        return watchRepository.save(watch);
+        Watch saved = watchRepository.save(watch);
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("watch", saved);
+        result.put("userVote", userVote);
+        return result;
     }
 
-    /**
-     * Calculates the <a href="https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval#Wilson_score_interval">Wilson Score Interval</a> for ranking.
-     *
-     * The Wilson Score Interval estimates the "true" popularity of an item given a small sample size.
-     * It balances the proportion of positive votes with the uncertainty of having few votes.
-     *
-     * @param upvotes   Number of positive votes
-     * @param downvotes Number of negative votes
-     * @return The lower bound of the Wilson score confidence interval
-     */
     private double calculateWilsonScore(int upvotes, int downvotes) {
         int n = upvotes + downvotes;
         if (n == 0) return 0.0;
-
-        // z is the z-score for the desired confidence level.
-        // 1.96 corresponds to a 95% confidence level in a normal distribution.
-        // This means we are 95% confident that the true score falls within the calculated interval.
         double z = 1.96;
-
-        // phat (p-hat) is the observed proportion of positive votes.
         double phat = (double) upvotes / n;
-
-        // The formula for the lower bound of the Wilson score interval:
-        // (phat + z^2/(2n) - z * sqrt((phat*(1-phat) + z^2/(4n))/n)) / (1 + z^2/n)
-        return (phat + z*z/(2*n) - z * Math.sqrt((phat*(1-phat) + z*z/(4*n))/n)) / (1 + z*z/n);
+        return (phat + z * z / (2 * n) - z * Math.sqrt((phat * (1 - phat) + z * z / (4 * n)) / n))
+            / (1 + z * z / n);
     }
 
-    public Optional<Watch> updateWatch(String id, String brand, String model, String referenceNumber, Integer year, String price, String description, MultipartFile image) {
+    public Optional<Watch> updateWatch(
+            String id,
+            String brand,
+            String model,
+            String style,
+            String movement,
+            String originCountry,
+            String referenceNumber,
+            Integer year,
+            Double priceUsd,
+            String description,
+            String youtubeUrl,
+            MultipartFile image) {
         return watchRepository.findById(id).map(watch -> {
             watch.setBrand(brand);
             watch.setModel(model);
-            watch.setReferenceNumber(referenceNumber);
-            watch.setYear(year);
-            watch.setPrice(price);
+            if (style != null) watch.setStyle(style);
+            if (movement != null) watch.setMovement(movement);
+            if (originCountry != null) watch.setOriginCountry(originCountry);
+            if (referenceNumber != null && !referenceNumber.isBlank()) {
+                watch.setReferenceNumber(referenceNumber);
+            }
+            if (year != null) watch.setYear(year);
+            if (priceUsd != null) watch.setPriceUsd(priceUsd);
             watch.setDescription(description);
+            if (youtubeUrl != null) watch.setYoutubeUrl(youtubeUrl);
 
             if (image != null && !image.isEmpty()) {
-                // In a real app, delete the old image if necessary
-                String imageUrl = null;
                 try {
-                    imageUrl = fileStorageService.storeFile(image);
+                    watch.setThumbnailUrl(fileStorageService.storeFile(image));
+                    watch.setImageLicense("Community Upload");
                 } catch (IOException e) {
                     throw new RuntimeException(e);
                 }
-                watch.setThumbnailUrl(imageUrl);
             }
 
             return watchRepository.save(watch);

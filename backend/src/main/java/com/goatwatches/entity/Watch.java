@@ -14,31 +14,58 @@ import java.util.UUID;
 public class Watch {
     @Id
     private String id;
-    
+
     @Column(nullable = false)
     private String brand;
-    
+
     @Column(name = "reference_number", unique = true)
     private String referenceNumber;
-    
+
     @Column(nullable = false)
     private String model;
-    
+
+    @Column(name = "style")
+    private String style;
+
+    @Column(name = "movement")
+    private String movement;
+
+    @Column(name = "origin_country")
+    private String originCountry;
+
     @Column(name = "watch_year")
     private Integer year;
-    
+
     @Column(length = 2000)
     private String description;
-    
+
+    @Column(name = "youtube_url", length = 500)
+    private String youtubeUrl;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
-    
+
     @Column(name = "created_by")
     private String createdBy;
-    
-    @Column(name = "thumbnail_url")
+
+    @Column(name = "thumbnail_url", length = 1000)
     private String thumbnailUrl;
-    
+
+    @Column(name = "image_author")
+    private String imageAuthor;
+
+    @Column(name = "image_author_url", length = 1000)
+    private String imageAuthorUrl;
+
+    @Column(name = "image_source_url", length = 1000)
+    private String imageSourceUrl;
+
+    @Column(name = "image_license")
+    private String imageLicense;
+
+    @Column(name = "image_license_url", length = 500)
+    private String imageLicenseUrl;
+
     @Column(name = "net_votes")
     private Integer netVotes = 0;
 
@@ -53,13 +80,14 @@ public class Watch {
 
     @Column(name = "system_rank")
     private Integer systemRank = 0;
-    
-    @Column(name = "price")
-    private String price;
+
+    // Numeric USD price for range filtering (e.g. "under $1000")
+    @Column(name = "price_usd")
+    private Double priceUsd;
 
     @Column(name = "review_count")
     private Integer reviewCount = 0;
-    
+
     @PrePersist
     protected void onCreate() {
         if (id == null) {

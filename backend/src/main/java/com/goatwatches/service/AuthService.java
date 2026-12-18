@@ -50,6 +50,9 @@ public class AuthService {
     @Value("${app.frontend.url:http://localhost:5000}")
     private List<String> frontendUrls;
 
+    @Value("${admin.signup.secret:}")
+    private String adminSignupSecret;
+
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JavaMailSender mailSender, PasswordResetTokenRepository tokenRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -62,7 +65,17 @@ public class AuthService {
         return new AuthResponse("User registered successfully");
     }
 
-    public AuthResponse adminSignup(SignupRequest request) {
+    public AuthResponse adminSignup(SignupRequest request, String providedSecret) {
+        if (adminSignupSecret == null || adminSignupSecret.isBlank() || providedSecret == null) {
+            throw new AuthException("Forbidden", "Admin signup is disabled.");
+        }
+        boolean matches = java.security.MessageDigest.isEqual(
+            adminSignupSecret.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+            providedSecret.getBytes(java.nio.charset.StandardCharsets.UTF_8)
+        );
+        if (!matches) {
+            throw new AuthException("Forbidden", "Invalid admin signup secret.");
+        }
         createUser(request, "ADMIN");
         return new AuthResponse("Admin registered successfully");
     }

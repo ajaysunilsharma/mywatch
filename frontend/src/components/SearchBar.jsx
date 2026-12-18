@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { searchWatches } from '../utils/api';
+import { formatPrice } from '../utils/nlFilterParser';
+import WatchVisual from './WatchVisual';
 import './SearchBar.css';
 
 function SearchBar() {
@@ -15,74 +17,68 @@ function SearchBar() {
         setShowResults(false);
       }
     };
-
     document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
   useEffect(() => {
-    const delayDebounceFn = setTimeout(async () => {
-      if (query.length >= 3) {
+    const timer = setTimeout(async () => {
+      if (query.trim().length >= 2) {
         try {
-          const response = await searchWatches(query);
-          setResults(response.data);
+          const response = await searchWatches(query.trim());
+          setResults(response.data.slice(0, 7));
           setShowResults(true);
-        } catch (error) {
-          console.error('Error searching watches:', error);
+        } catch {
+          setResults([]);
         }
       } else {
         setResults([]);
         setShowResults(false);
       }
-    }, 300);
-
-    return () => clearTimeout(delayDebounceFn);
+    }, 240);
+    return () => clearTimeout(timer);
   }, [query]);
 
   return (
     <div className="search-bar-container" ref={searchRef}>
       <div className="search-input-wrapper">
+        <span className="search-icon" aria-hidden="true">⌕</span>
         <input
           type="text"
           className="search-input"
-          placeholder="Search watches..."
+          placeholder="Quick find brand or model..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => query.length >= 3 && setShowResults(true)}
+          onFocus={() => query.trim().length >= 2 && setShowResults(true)}
         />
-        <span className="search-icon">🔍</span>
       </div>
 
-      {showResults && results.length > 0 && (
+      {showResults && (
         <div className="search-results">
-          {results.map((watch) => (
-            <Link
-              key={watch.id}
-              to={`/watch/${watch.id}`}
-              className="search-result-item"
-              onClick={() => setShowResults(false)}
-            >
-              <div className="result-image">
-                {watch.thumbnailUrl ? (
-                  <img src={watch.thumbnailUrl} alt={watch.model} />
-                ) : (
-                  <span>⌚</span>
-                )}
-              </div>
-              <div className="result-info">
-                <div className="result-brand">{watch.brand}</div>
-                <div className="result-model">{watch.model}</div>
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
-
-      {showResults && results.length === 0 && query.length >= 3 && (
-        <div className="search-results">
-          <div className="no-results">No watches found</div>
+          {results.length > 0 ? (
+            results.map((watch) => (
+              <Link
+                key={watch.id}
+                to={`/watch/${watch.id}`}
+                className="search-result-item"
+                onClick={() => {
+                  setShowResults(false);
+                  setQuery('');
+                }}
+              >
+                <div className="result-thumb">
+                  <WatchVisual watch={watch} />
+                </div>
+                <div className="result-info">
+                  <div className="result-brand">{watch.brand}</div>
+                  <div className="result-model">{watch.model}</div>
+                </div>
+                <div className="result-price">{formatPrice(watch.priceUsd)}</div>
+              </Link>
+            ))
+          ) : (
+            <div className="no-results">No watches match “{query}”</div>
+          )}
         </div>
       )}
     </div>

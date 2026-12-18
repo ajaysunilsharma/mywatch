@@ -12,8 +12,6 @@ import SetUsername from './pages/SetUsername';
 import api from './utils/api';
 import './App.css';
 
-const API_URL = import.meta.env.VITE_API_URL;
-
 function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -23,7 +21,7 @@ function App() {
       try {
         const res = await api.get('/auth/me');
         setUser(res.data);
-      } catch (e) {
+      } catch {
         setUser(null);
       } finally {
         setLoading(false);
@@ -39,41 +37,63 @@ function App() {
       console.error('Logout failed', error);
     }
     setUser(null);
-    window.location.href = '/login';
+    window.location.href = '/';
   };
 
   if (loading) {
-    return <div className="container">Loading...</div>;
+    return (
+      <div className="loading-screen" style={{ minHeight: '100vh' }}>
+        <div className="spinner" />
+        <span style={{ fontFamily: 'var(--font-display)', color: 'var(--gold-300)', letterSpacing: '0.06em' }}>
+          ApexDial
+        </span>
+      </div>
+    );
   }
+
+  const isPreAuth = user && user.role === 'ROLE_PRE_AUTH';
+  const isAdmin = user && user.role === 'ROLE_ADMIN';
 
   return (
     <Router>
       <div className="app">
-        {user && user.role === 'ROLE_PRE_AUTH' ? (
+        {isPreAuth ? (
           <Routes>
             <Route path="/oauth/set-username" element={<SetUsername setUser={setUser} />} />
             <Route path="*" element={<Navigate to="/oauth/set-username" />} />
           </Routes>
-        ) : user ? (
+        ) : (
           <>
             <Header user={user} onLogout={handleLogout} />
-            <Routes>
-              <Route path="/" element={<Leaderboard user={user} />} />
-              <Route path="/add" element={<AddWatch />} />
-              <Route path="/edit/:id" element={<EditWatch />} />
-              <Route path="/watch/:id" element={<WatchDetail user={user} />} />
-              <Route path="/health" element={<div>OK</div>} />
-              <Route path="*" element={<Navigate to="/" />} />
-            </Routes>
+            <main className="main-content">
+              <Routes>
+                {/* Public browsing — no sign-in required */}
+                <Route path="/" element={<Leaderboard user={user} />} />
+                <Route path="/watch/:id" element={<WatchDetail user={user} />} />
+                <Route path="/health" element={<div className="container" style={{ padding: '2rem' }}>OK</div>} />
+
+                {/* Auth routes */}
+                <Route path="/login" element={user ? <Navigate to="/" /> : <Login setUser={setUser} />} />
+                <Route path="/signup" element={user ? <Navigate to="/" /> : <Signup />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
+                <Route path="/oauth/set-username" element={<SetUsername setUser={setUser} />} />
+
+                {/* Admin-only routes */}
+                <Route path="/add" element={isAdmin ? <AddWatch /> : <Navigate to="/login" />} />
+                <Route path="/edit/:id" element={isAdmin ? <EditWatch /> : <Navigate to="/login" />} />
+
+                <Route path="*" element={<Navigate to="/" />} />
+              </Routes>
+            </main>
+            <footer className="site-footer">
+              <div className="container footer-inner">
+                <div className="footer-brand">ApexDial</div>
+                <p className="footer-note">
+                  Community-ranked horology leaderboard. Seed photographs link to their Wikimedia Commons authors and licenses; user-submitted wristshots are displayed under contributor license. Background 3D renders are original unbranded artwork.
+                </p>
+              </div>
+            </footer>
           </>
-        ) : (
-          <Routes>
-            <Route path="/login" element={<Login setUser={setUser} />} />
-            <Route path="/signup" element={<Signup />} />
-            <Route path="/reset-password" element={<ResetPassword />} />
-            <Route path="/oauth/set-username" element={<SetUsername setUser={setUser} />} />
-            <Route path="*" element={<Navigate to="/login" />} />
-          </Routes>
         )}
       </div>
     </Router>
