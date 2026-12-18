@@ -5,11 +5,9 @@ import com.goatwatches.entity.Watch;
 import com.goatwatches.service.WatchService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
-import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -17,7 +15,6 @@ import java.security.Principal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 @RestController
 @RequestMapping("/api/watches")
@@ -29,10 +26,19 @@ public class WatchController {
     @GetMapping
     public ResponseEntity<Map<String, Object>> getWatches(
             @RequestParam(defaultValue = "top") String sort,
+            @RequestParam(required = false) String brand,
+            @RequestParam(required = false) String style,
+            @RequestParam(required = false) String movement,
+            @RequestParam(required = false) String country,
+            @RequestParam(required = false) Double minPrice,
+            @RequestParam(required = false) Double maxPrice,
+            @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "24") int size) {
 
-        Page<Watch> watchPage = watchService.getWatches(sort, page, size);
+        Page<Watch> watchPage = watchService.getWatches(
+            sort, brand, style, movement, country, minPrice, maxPrice, q, page, size
+        );
 
         Map<String, Object> response = new HashMap<>();
         response.put("watches", watchPage.getContent());
@@ -40,49 +46,71 @@ public class WatchController {
         response.put("totalPages", watchPage.getTotalPages());
         response.put("totalItems", watchPage.getTotalElements());
 
-        return ResponseEntity.ok()
-                .body(response);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/facets")
+    public ResponseEntity<Map<String, Object>> getFacets() {
+        return ResponseEntity.ok(watchService.getFacets());
+    }
+
+    @GetMapping("/my-votes")
+    public ResponseEntity<Map<String, Integer>> getMyVotes(Principal principal) {
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        return ResponseEntity.ok(watchService.getUserVotes(principal.getName()));
     }
 
     @GetMapping("/search")
     public ResponseEntity<List<Watch>> searchWatches(@RequestParam String query) {
-        if (query == null || query.length() < 3) {
-            return ResponseEntity.badRequest().build();
+        if (query == null || query.trim().length() < 2) {
+            return ResponseEntity.ok(List.of());
         }
-        return ResponseEntity.ok(watchService.searchWatches(query));
+        return ResponseEntity.ok(watchService.searchWatches(query.trim()));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<Map<String, Object>> getWatch(@PathVariable String id) {
         return watchService.getWatch(id)
-                .map(watch -> {
-                    Map<String, Object> response = new HashMap<>();
-                    response.put("watch", watch);
-                    response.put("reviewCount", watchService.getReviewCount(id));
-                    return ResponseEntity.ok()
-                            .cacheControl(CacheControl.maxAge(60, TimeUnit.SECONDS))
-                            .body(response);
-                })
-                .orElse(ResponseEntity.notFound().build());
+            .map(watch -> {
+                Map<String, Object> response = new HashMap<>();
+                response.put("watch", watch);
+                response.put("reviewCount", watchService.getReviewCount(id));
+                return ResponseEntity.ok(response);
+            })
+            .orElse(ResponseEntity.notFound().build());
     }
 
     @PostMapping
     public ResponseEntity<?> createWatch(
             @RequestParam String brand,
             @RequestParam String model,
+            @RequestParam(required = false) String style,
+            @RequestParam(required = false) String movement,
+            @RequestParam(required = false) String originCountry,
+            @RequestParam(required = false) Double priceUsd,
+            @RequestParam(required = false) String referenceNumber,
             @RequestParam(required = false) Integer year,
             @RequestParam String description,
+            @RequestParam(required = false) String youtubeUrl,
             @RequestParam(required = false) String createdBy,
+            @RequestParam(required = false) String imageAuthor,
+            @RequestParam(required = false) String imageLicense,
             @RequestParam(required = false) MultipartFile image) {
 
         try {
-            Watch savedWatch = watchService.createWatch(brand, model, year, description, createdBy, image);
+            Watch savedWatch = watchService.createWatch(
+                brand, model, style, movement, originCountry, priceUsd,
+                referenceNumber, year, description, youtubeUrl, createdBy,
+                imageAuthor, imageLicense, image
+            );
             return ResponseEntity.status(HttpStatus.CREATED).body(savedWatch);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Failed to create watch"));
+                .body(Map.of("error", "Failed to create watch"));
         }
     }
 
@@ -93,13 +121,11 @@ public class WatchController {
             @RequestParam(defaultValue = "10") int size) {
 
         Page<Review> reviewPage = watchService.getReviews(id, page, size);
-
         Map<String, Object> response = new HashMap<>();
         response.put("reviews", reviewPage.getContent());
         response.put("currentPage", reviewPage.getNumber());
         response.put("totalPages", reviewPage.getTotalPages());
         response.put("totalItems", reviewPage.getTotalElements());
-
         return ResponseEntity.ok(response);
     }
 
@@ -116,7 +142,7 @@ public class WatchController {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Failed to create review"));
+                .body(Map.of("error", "Failed to create review"));
         }
     }
 
@@ -126,20 +152,26 @@ public class WatchController {
             @RequestBody Map<String, Object> voteRequest,
             Principal principal) {
 
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(Map.of("error", "Please sign in to vote"));
+        }
+
         try {
-            int vote = (Integer) voteRequest.get("vote");
+            Object rawVote = voteRequest.get("vote");
+            int vote = rawVote instanceof Number n ? n.intValue() : 0;
 
             if (vote != 1 && vote != -1) {
                 return ResponseEntity.badRequest().body(Map.of("error", "Vote must be 1 or -1"));
             }
 
-            Watch updatedWatch = watchService.vote(id, principal.getName(), vote);
-            return ResponseEntity.ok(updatedWatch);
+            Map<String, Object> result = watchService.vote(id, principal.getName(), vote);
+            return ResponseEntity.ok(result);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Failed to vote"));
+                .body(Map.of("error", "Failed to vote"));
         }
     }
 
@@ -148,15 +180,22 @@ public class WatchController {
             @PathVariable String id,
             @RequestParam("brand") String brand,
             @RequestParam("model") String model,
-            @RequestParam("referenceNumber") String referenceNumber,
-            @RequestParam("year") Integer year,
-            @RequestParam("price") String price,
+            @RequestParam(value = "style", required = false) String style,
+            @RequestParam(value = "movement", required = false) String movement,
+            @RequestParam(value = "originCountry", required = false) String originCountry,
+            @RequestParam(value = "referenceNumber", required = false) String referenceNumber,
+            @RequestParam(value = "year", required = false) Integer year,
+            @RequestParam(value = "priceUsd", required = false) Double priceUsd,
             @RequestParam("description") String description,
+            @RequestParam(value = "youtubeUrl", required = false) String youtubeUrl,
             @RequestParam(value = "image", required = false) MultipartFile image) {
 
-        return watchService.updateWatch(id, brand, model, referenceNumber, year, price, description, image)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+        return watchService.updateWatch(
+                id, brand, model, style, movement, originCountry,
+                referenceNumber, year, priceUsd, description, youtubeUrl, image
+            )
+            .map(ResponseEntity::ok)
+            .orElse(ResponseEntity.notFound().build());
     }
 
     @DeleteMapping("/{id}")
@@ -168,5 +207,4 @@ public class WatchController {
             return ResponseEntity.notFound().build();
         }
     }
-
 }

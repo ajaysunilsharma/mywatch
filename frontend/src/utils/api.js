@@ -7,31 +7,39 @@ const api = axios.create({
   xsrfHeaderName: 'X-XSRF-TOKEN',
 });
 
-export const getWatches = (sort = 'top', page = 0, size = 20) => {
-  return api.get(`/watches?sort=${sort}&page=${page}&size=${size}`);
+export const getWatches = (params = {}) => {
+  const clean = {};
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '') {
+      clean[k] = v;
+    }
+  });
+  return api.get('/watches', { params: clean });
 };
+
+export const getFacets = () => api.get('/watches/facets');
+
+export const getMyVotes = () => api.get('/watches/my-votes');
 
 export const searchWatches = (query) => {
-  return api.get(`/watches/search?query=${query}`);
+  return api.get('/watches/search', { params: { query } });
 };
 
-export const getWatch = (id) => {
-  return api.get(`/watches/${id}`);
-};
+export const getWatch = (id) => api.get(`/watches/${id}`);
 
 export const createWatch = (formData) => {
   return api.post('/watches', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' }
+    headers: { 'Content-Type': 'multipart/form-data' },
   });
 };
 
 export const getReviews = (watchId, page = 0, size = 10) => {
-  return api.get(`/watches/${watchId}/reviews?page=${page}&size=${size}`);
+  return api.get(`/watches/${watchId}/reviews`, { params: { page, size } });
 };
 
 export const createReview = (watchId, formData) => {
   return api.post(`/watches/${watchId}/reviews`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' }
+    headers: { 'Content-Type': 'multipart/form-data' },
   });
 };
 
@@ -39,17 +47,11 @@ export const voteWatch = (watchId, vote) => {
   return api.post(`/watches/${watchId}/vote`, { vote });
 };
 
-export const deleteWatch = (id) => {
-  return api.delete(`/watches/${id}`);
-};
-
-export const deleteReview = (id) => {
-  return api.delete(`/admin/reviews/${id}`);
-};
+export const deleteWatch = (id) => api.delete(`/watches/${id}`);
 
 export const updateWatch = (id, formData) => {
   return api.put(`/watches/${id}`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' }
+    headers: { 'Content-Type': 'multipart/form-data' },
   });
 };
 

@@ -40,11 +40,14 @@ public class AuthController {
     }
 
     @PostMapping("/admin/signup")
-    public ResponseEntity<?> adminSignup(@Valid @RequestBody SignupRequest request) {
+    public ResponseEntity<?> adminSignup(
+            @Valid @RequestBody SignupRequest request,
+            @RequestHeader(value = "X-Admin-Secret", required = false) String adminSecret) {
         try {
-            return ResponseEntity.status(HttpStatus.CREATED).body(authService.adminSignup(request));
+            return ResponseEntity.status(HttpStatus.CREATED).body(authService.adminSignup(request, adminSecret));
         } catch (AuthException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            HttpStatus status = "Forbidden".equalsIgnoreCase(e.getField()) ? HttpStatus.FORBIDDEN : HttpStatus.BAD_REQUEST;
+            return ResponseEntity.status(status).body(Map.of("error", e.getMessage()));
         }
     }
 

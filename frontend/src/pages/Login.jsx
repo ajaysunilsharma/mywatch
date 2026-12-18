@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { useNavigate, Link, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { FaEye, FaEyeSlash } from 'react-icons/fa';
 import api from '../utils/api';
+import crownBgImg from '../assets/crown-detail-3d.jpg';
 
-const API_URL = import.meta.env.VITE_API_URL;
+const API_URL = import.meta.env.VITE_API_URL || '';
 
-function Login({ setUser }) {
+function Login() {
   const location = useLocation();
   const [username, setUsername] = useState(location.state?.email || '');
   const [password, setPassword] = useState('');
@@ -13,7 +14,7 @@ function Login({ setUser }) {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [isResetMode, setIsResetMode] = useState(false);
-  const navigate = useNavigate();
+  const [submitting, setSubmitting] = useState(false);
 
   const handleOAuthLogin = (provider) => {
     window.location.href = `${API_URL}/oauth2/authorization/${provider}`;
@@ -22,12 +23,14 @@ function Login({ setUser }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setSubmitting(true);
     try {
       await api.post('/auth/login', { username, password });
-      // Trigger a reload or fetch user info in App
-      window.location.href = '/'; 
-    } catch (err) {
-      setError('Incorrect username or password');
+      window.location.href = '/';
+    } catch {
+      setError('Incorrect email, username, or password.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -35,121 +38,132 @@ function Login({ setUser }) {
     e.preventDefault();
     setError('');
     setMessage('');
+    setSubmitting(true);
     try {
       await api.post('/auth/forgot-password', { email: username });
-      setMessage('A reset link has been sent to your registered email address');
-    } catch (err) {
+      setMessage('A reset link has been sent to your registered email address.');
+    } catch {
       setError('Request failed. Please try again.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="container" style={{ maxWidth: '400px', marginTop: '2rem' }}>
-      <h2>{isResetMode ? 'Reset Password' : 'Login'}</h2>
-      {message && <div style={{ color: 'green', marginBottom: '1rem' }}>{message}</div>}
-      {error && <div className="error-message">{error}</div>}
-      
-      <form onSubmit={isResetMode ? handleResetSubmit : handleSubmit}>
-        {!isResetMode && (
+    <div className="auth-page">
+      <div className="auth-bg" style={{ backgroundImage: `url(${crownBgImg})` }} aria-hidden="true" />
+      <div className="auth-scrim" aria-hidden="true" />
+
+      <div className="auth-card">
+        <h2>{isResetMode ? 'Reset Password' : 'Welcome back'}</h2>
+        <p className="auth-subtitle">
+          {isResetMode
+            ? 'Enter your email or username and we will send a recovery link.'
+            : 'Sign in to upvote icons, write reviews, and share wristshots.'}
+        </p>
+
+        {message && <div className="success-message">{message}</div>}
+        {error && <div className="error-message">{error}</div>}
+
+        <form onSubmit={isResetMode ? handleResetSubmit : handleSubmit}>
           <div className="form-group">
-            <label>Email or username*</label>
-            <input 
-              type="text" 
-              value={username} 
-              onChange={e => setUsername(e.target.value)} 
-              required 
+            <label htmlFor="login-username">Email or username</label>
+            <input
+              id="login-username"
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              required
               readOnly={!!location.state?.email}
-              style={location.state?.email ? { backgroundColor: '#f0f0f0', color: '#666' } : {}}
             />
           </div>
-        )}
-        
-        {!isResetMode && (
-          <>
-            <div className="form-group">
-              <label>Password*</label>
-              <div style={{ position: 'relative' }}>
-                <input 
-                  type={showPassword ? "text" : "password"} 
-                  value={password} 
-                  onChange={e => setPassword(e.target.value)} 
-                  required 
-                  style={{ width: '100%', paddingRight: '40px' }}
-                />
+
+          {!isResetMode && (
+            <>
+              <div className="form-group">
+                <label htmlFor="login-password">Password</label>
+                <div style={{ position: 'relative' }}>
+                  <input
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    style={{ paddingRight: '2.6rem' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    style={{
+                      position: 'absolute',
+                      right: '0.75rem',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      background: 'none',
+                      color: 'var(--text-muted)',
+                      padding: 0,
+                      display: 'flex',
+                    }}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <FaEyeSlash size={18} /> : <FaEye size={18} />}
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ textAlign: 'right', marginBottom: '1.15rem' }}>
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  style={{
-                    position: 'absolute',
-                    right: '10px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    color: '#666',
-                    padding: 0,
-                    display: 'flex',
-                    alignItems: 'center'
+                  onClick={() => {
+                    setIsResetMode(true);
+                    setError('');
+                    setMessage('');
                   }}
-                  title={showPassword ? "Hide password" : "Show password"}
+                  style={{ background: 'none', color: 'var(--text-muted)', fontSize: '0.82rem', textDecoration: 'underline' }}
                 >
-                  {showPassword ? <FaEyeSlash size={20} /> : <FaEye size={20} />}
+                  Forgot password?
                 </button>
               </div>
-            </div>
-            <div style={{ textAlign: 'right', marginBottom: '1rem' }}>
-              <button 
-                type="button" 
-                onClick={() => { 
-                  if (!username) {
-                    setError('Please enter your email or username first');
-                    return;
-                  }
-                  setIsResetMode(true); 
-                  setError(''); 
-                  setMessage(''); 
-                }}
-                style={{ background: 'none', border: 'none', padding: 0, fontSize: '0.9rem', color: '#666', cursor: 'pointer', textDecoration: 'underline' }}
-              >
-                Forgot Password?
-              </button>
-            </div>
+            </>
+          )}
+
+          <button type="submit" disabled={submitting} className="btn-primary" style={{ width: '100%' }}>
+            {submitting ? 'Please wait…' : isResetMode ? 'Send Reset Link' : 'Sign In'}
+          </button>
+        </form>
+
+        {!isResetMode ? (
+          <>
+            <div className="auth-divider">or</div>
+            <button
+              type="button"
+              onClick={() => handleOAuthLogin('google')}
+              className="btn-outline"
+              style={{ width: '100%' }}
+            >
+              Continue with Google
+            </button>
           </>
+        ) : (
+          <p className="auth-footer-text">
+            <button
+              type="button"
+              onClick={() => {
+                setIsResetMode(false);
+                setError('');
+                setMessage('');
+              }}
+              style={{ background: 'none', color: 'var(--gold-300)', textDecoration: 'underline', fontSize: '0.88rem' }}
+            >
+              Back to Sign In
+            </button>
+          </p>
         )}
 
-        <button type="submit" className="btn-primary" style={{ width: '100%' }}>
-          {isResetMode ? 'Send Reset Link' : 'Sign In'}
-        </button>
-      </form>
-      
-      {!isResetMode && (
-        <div style={{ marginTop: '1.5rem', textAlign: 'center' }}>
-          <p style={{ margin: '0 0 1rem 0', color: '#666' }}>OR</p>
-          <button 
-            onClick={() => handleOAuthLogin('google')}
-            className="btn-primary"
-            style={{ width: '100%', marginBottom: '0.5rem', backgroundColor: '#db4437', borderColor: '#db4437' }}
-          >
-            Sign in with Google
-          </button>
-        </div>
-      )}
-
-      {isResetMode && (
-        <p style={{ marginTop: '1rem', textAlign: 'center' }}>
-          <button 
-            onClick={() => { setIsResetMode(false); setError(''); setMessage(''); }}
-            style={{ background: 'none', border: 'none', color: '#007bff', cursor: 'pointer', textDecoration: 'underline' }}
-          >
-            Back to Login
-          </button>
+        <p className="auth-footer-text">
+          New to ApexDial? <Link to="/signup">Create an account</Link>
         </p>
-      )}
-
-      <p style={{ marginTop: '1rem', textAlign: 'center' }}>
-        Don't have an account? <Link to="/signup">Sign up</Link>
-      </p>
+      </div>
     </div>
   );
 }

@@ -1,23 +1,50 @@
-.replit
-.upm
-.breakpoints
-.cache
-.config
-.local
-
-*.log
-.DS_Store
-.env
-.env.local
-
+# Compiled class file
+*.class
 backend/target/
-backend/data/
-backend/*.jar
+target/
 
+# Log file
+*.log
+
+# Package Files
+*.jar
+*.war
+*.nar
+*.ear
+*.zip
+*.tar.gz
+*.rar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Local DB & uploads
+data/
+*.mv.db
+*.trace.db
+uploads/
+/tmp/uploads/
+
+# Frontend build & dependencies
 frontend/node_modules/
 frontend/dist/
-frontend/.vite/
+node_modules/
+dist/
 
-uploads/
-*.class
-*.jar
+# Environment & secrets
+.env
+.env.*
+!.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+backend/.env
+
+# OS
+.DS_Store
+Thumbs.db

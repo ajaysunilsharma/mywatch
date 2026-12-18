@@ -15,8 +15,8 @@
     <groupId>com.goatwatches</groupId>
     <artifactId>goat-watches-backend</artifactId>
     <version>1.0.0</version>
-    <name>GOAT Watches Backend</name>
-    <description>Backend API for GOAT Watches leaderboard</description>
+    <name>ApexDial Backend</name>
+    <description>Backend API for ApexDial community watch leaderboard</description>
     
     <properties>
         <java.version>17</java.version>
@@ -63,9 +63,15 @@
         </dependency>
         
         <dependency>
-            <groupId>com.opencsv</groupId>
-            <artifactId>opencsv</artifactId>
-            <version>5.9</version>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
         </dependency>
 
         <dependency>
@@ -79,6 +85,11 @@
         <dependency>
             <groupId>org.springframework.session</groupId>
             <artifactId>spring-session-jdbc</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
 
     </dependencies>

@@ -1,232 +1,166 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getWatch, updateWatch } from '../utils/api';
-import * as mobilenet from '@tensorflow-models/mobilenet';
-import '@tensorflow/tfjs';
-import './AddWatch.css'; // Re-using styles
+import { validateWatchImage } from '../utils/imageValidator';
+import './AddWatch.css';
 
 function EditWatch() {
   const { id } = useParams();
   const navigate = useNavigate();
-  
   const [formData, setFormData] = useState({
     brand: '',
     model: '',
+    style: '',
+    movement: '',
+    originCountry: '',
     referenceNumber: '',
     year: '',
-    price: '',
-    description: ''
+    priceUsd: '',
+    description: '',
+    youtubeUrl: '',
   });
   const [image, setImage] = useState(null);
   const [preview, setPreview] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [model, setModel] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
   const [isValidating, setIsValidating] = useState(false);
+  const [error, setError] = useState('');
 
-  // Load AI Model
   useEffect(() => {
-    async function loadModel() {
-      const loadedModel = await mobilenet.load();
-      setModel(loadedModel);
-    }
-    loadModel();
-  }, []);
-
-  // Fetch Watch Data
-  useEffect(() => {
-    async function fetchWatch() {
-      try {
-        const response = await getWatch(id);
-        const data = response.data.watch;
+    getWatch(id)
+      .then((res) => {
+        const w = res.data.watch;
         setFormData({
-          brand: data.brand || '',
-          model: data.model || '',
-          referenceNumber: data.referenceNumber || '',
-          year: data.year || '',
-          price: data.price || '',
-          description: data.description || ''
+          brand: w.brand || '',
+          model: w.model || '',
+          style: w.style || '',
+          movement: w.movement || '',
+          originCountry: w.originCountry || '',
+          referenceNumber: w.referenceNumber || '',
+          year: w.year || '',
+          priceUsd: w.priceUsd ?? '',
+          description: w.description || '',
+          youtubeUrl: w.youtubeUrl || '',
         });
-        setPreview(data.thumbnailUrl); // Show existing image
-      } catch (err) {
-        setError('Failed to load watch details');
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchWatch();
+        setPreview(w.thumbnailUrl);
+      })
+      .catch(() => setError('Failed to load watch.'))
+      .finally(() => setLoading(false));
   }, [id]);
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.id]: e.target.value
-    });
+    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
   const handleImageChange = async (e) => {
     const file = e.target.files[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        setError('Image must be less than 5MB');
-        return;
-      }
-
-      // AI Validation for new image
-      if (!model) {
-        setImage(file);
-        setPreview(URL.createObjectURL(file));
-        return;
-      }
-
-      setIsValidating(true);
-      setError('Verifying new image with AI...');
-
-      const imgUrl = URL.createObjectURL(file);
-      const img = new Image();
-      img.src = imgUrl;
-      img.crossOrigin = "anonymous";
-
-      img.onload = async () => {
-        try {
-          const predictions = await model.classify(img);
-          const isWatch = predictions.some(p => 
-            ['watch', 'clock', 'timepiece', 'stopwatch'].some(keyword => p.className.toLowerCase().includes(keyword))
-          );
-
-          if (isWatch) {
-            setImage(file);
-            setPreview(imgUrl);
-            setError('');
-          } else {
-            setError(`This doesn't look like a watch. (AI detected: ${predictions[0].className})`);
-            setImage(null);
-          }
-        } finally {
-          setIsValidating(false);
-        }
-      };
+    if (!file) return;
+    setIsValidating(true);
+    setError('');
+    const result = await validateWatchImage(file);
+    if (result.isValid) {
+      setImage(file);
+      setPreview(result.previewUrl);
+    } else {
+      setError(result.error);
+      setImage(null);
     }
+    setIsValidating(false);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
     setError('');
-
-    const data = new FormData();
-    Object.keys(formData).forEach(key => {
-      data.append(key, formData[key]);
-    });
-    if (image) {
-      data.append('image', image);
-    }
-
     try {
+      const data = new FormData();
+      Object.entries(formData).forEach(([k, v]) => {
+        if (v !== '' && v !== null && v !== undefined) data.append(k, v);
+      });
+      if (image) data.append('image', image);
       await updateWatch(id, data);
-      navigate(`/watch/${id}`); // Redirect to details page
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to update watch');
+      navigate(`/watch/${id}`);
+    } catch {
+      setError('Failed to save changes.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  if (loading) return <div className="loading-page">Loading...</div>;
+  if (loading) {
+    return (
+      <div className="loading-screen">
+        <div className="spinner" />
+      </div>
+    );
+  }
 
   return (
     <div className="add-watch">
       <div className="container">
         <div className="add-watch-header">
           <h1>Edit Watch</h1>
-          <p>Update the details of this timepiece</p>
+          <p>Update specifications, pricing, or imagery.</p>
         </div>
 
-        {error && <div className="error-message">{error}</div>}
-
         <form onSubmit={handleSubmit} className="add-watch-form">
+          {error && <div className="error-message">{error}</div>}
+
           <div className="form-row">
             <div className="form-group">
-              <label htmlFor="brand">Brand</label>
-              <input
-                type="text"
-                id="brand"
-                value={formData.brand}
-                onChange={handleChange}
-                required
-              />
+              <label htmlFor="brand">Brand *</label>
+              <input id="brand" name="brand" value={formData.brand} onChange={handleChange} required />
             </div>
-
             <div className="form-group">
-              <label htmlFor="model">Model</label>
-              <input
-                type="text"
-                id="model"
-                value={formData.model}
-                onChange={handleChange}
-                required
-              />
+              <label htmlFor="model">Model *</label>
+              <input id="model" name="model" value={formData.model} onChange={handleChange} required />
             </div>
           </div>
 
-          <div className="form-group">
-            <label htmlFor="referenceNumber">Reference Number</label>
-            <input
-              type="text"
-              id="referenceNumber"
-              value={formData.referenceNumber}
-              onChange={handleChange}
-              required
-            />
+          <div className="form-row">
+            <div className="form-group">
+              <label htmlFor="style">Style</label>
+              <input id="style" name="style" value={formData.style} onChange={handleChange} />
+            </div>
+            <div className="form-group">
+              <label htmlFor="movement">Movement</label>
+              <input id="movement" name="movement" value={formData.movement} onChange={handleChange} />
+            </div>
+            <div className="form-group">
+              <label htmlFor="originCountry">Origin</label>
+              <input id="originCountry" name="originCountry" value={formData.originCountry} onChange={handleChange} />
+            </div>
           </div>
 
           <div className="form-row">
+            <div className="form-group">
+              <label htmlFor="priceUsd">Price (USD)</label>
+              <input id="priceUsd" name="priceUsd" type="number" min="0" step="1" value={formData.priceUsd} onChange={handleChange} />
+            </div>
+            <div className="form-group">
+              <label htmlFor="referenceNumber">Reference</label>
+              <input id="referenceNumber" name="referenceNumber" value={formData.referenceNumber} onChange={handleChange} />
+            </div>
             <div className="form-group">
               <label htmlFor="year">Year</label>
-              <input
-                type="number"
-                id="year"
-                value={formData.year}
-                onChange={handleChange}
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label htmlFor="price">Price</label>
-              <input
-                type="text"
-                id="price"
-                value={formData.price}
-                onChange={handleChange}
-                required
-              />
+              <input id="year" name="year" type="number" value={formData.year} onChange={handleChange} />
             </div>
           </div>
 
           <div className="form-group">
-            <label htmlFor="description">Description</label>
-            <textarea
-              id="description"
-              value={formData.description}
-              onChange={handleChange}
-              required
-              rows="4"
-            />
+            <label htmlFor="description">Description *</label>
+            <textarea id="description" name="description" rows="4" value={formData.description} onChange={handleChange} required />
           </div>
 
           <div className="form-group">
-            <label htmlFor="image">
-              Update Image (Optional)
-              {!model && <span style={{ marginLeft: '8px', fontSize: '0.85em', color: '#666' }}>(Initializing AI...)</span>}
-            </label>
-            <input
-              type="file"
-              id="image"
-              accept="image/jpeg,image/jpg,image/png"
-              onChange={handleImageChange}
-              disabled={!model || isValidating}
-            />
+            <label htmlFor="youtubeUrl">YouTube Review URL</label>
+            <input id="youtubeUrl" name="youtubeUrl" type="url" value={formData.youtubeUrl} onChange={handleChange} />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="image">Replace Image (optional · AI verified on selection)</label>
+            <input id="image" type="file" accept="image/jpeg,image/png,image/webp" onChange={handleImageChange} disabled={isValidating} />
+            {isValidating && <p className="validating-hint">Verifying watch photo with on-device AI…</p>}
             {preview && (
               <div className="image-preview">
                 <img src={preview} alt="Preview" />
@@ -235,20 +169,9 @@ function EditWatch() {
           </div>
 
           <div className="form-actions">
-            <button
-              type="button"
-              className="btn-outline"
-              onClick={() => navigate(`/watch/${id}`)}
-              disabled={submitting}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="btn-primary"
-              disabled={submitting || isValidating}
-            >
-              {submitting ? 'Saving...' : 'Save Changes'}
+            <button type="button" onClick={() => navigate(`/watch/${id}`)} className="btn-outline">Cancel</button>
+            <button type="submit" disabled={submitting || isValidating} className="btn-primary">
+              {submitting ? 'Saving…' : 'Save Changes'}
             </button>
           </div>
         </form>
