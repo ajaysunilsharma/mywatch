@@ -13,18 +13,23 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
  * Lightweight factual lookup via en.wikipedia.org API (zero RapidAPI dependency,
- * zero copyrighted image scraping). Extracts a concise description and infers
- * style/movement/origin hints to help users add watches in seconds.
+ * zero copyrighted image scraping). Verifies the matched article actually refers
+ * to the requested brand or model before returning a concise summary.
  */
 @Slf4j
 @Service
 public class WikipediaAutofillService {
 
     private static final String UA = "ApexDial/1.0 (https://apexdial.com; apexdial1@gmail.com)";
+    private static final List<String> IGNORED_TITLES = List.of(
+        "hodinkee", "worn & wound", "ablogtowatch", "chrono24", "fratello", "monochrome watches"
+    );
+
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(6))
@@ -44,14 +49,18 @@ public class WikipediaAutofillService {
             return result;
         }
 
-        String query = (cleanBrand + " " + cleanModel + " watch").trim();
         String inferredCountry = inferCountry(cleanBrand);
         if (inferredCountry != null) result.put("originCountry", inferredCountry);
 
+        String brandLower = cleanBrand.toLowerCase();
+        String modelToken = cleanModel.toLowerCase().replaceAll("[^a-z0-9\\s]", " ").trim();
+        String firstModelWord = modelToken.isBlank() ? "" : modelToken.split("\\s+")[0];
+
         try {
+            String query = (cleanBrand + " " + cleanModel).trim();
             String encoded = URLEncoder.encode(query, StandardCharsets.UTF_8);
             URI searchUri = URI.create(
-                "https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=3&format=json&srsearch=" + encoded
+                "https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=5&format=json&srsearch=" + encoded
             );
             HttpRequest searchReq = HttpRequest.newBuilder(searchUri)
                 .timeout(Duration.ofSeconds(6))
@@ -71,13 +80,27 @@ public class WikipediaAutofillService {
                 return result;
             }
 
-            String title = hits.get(0).path("title").asText("");
-            if (title.isBlank()) {
+            String matchedTitle = null;
+            for (JsonNode hit : hits) {
+                String title = hit.path("title").asText("").trim();
+                String titleLower = title.toLowerCase();
+                if (title.isBlank() || IGNORED_TITLES.stream().anyMatch(titleLower::contains)) {
+                    continue;
+                }
+                boolean matchesBrand = !brandLower.isBlank() && titleLower.contains(brandLower);
+                boolean matchesModel = firstModelWord.length() >= 3 && titleLower.contains(firstModelWord);
+                if (matchesBrand || matchesModel) {
+                    matchedTitle = title;
+                    break;
+                }
+            }
+
+            if (matchedTitle == null) {
                 result.put("found", false);
                 return result;
             }
 
-            String titleEncoded = URLEncoder.encode(title.replace(' ', '_'), StandardCharsets.UTF_8);
+            String titleEncoded = URLEncoder.encode(matchedTitle.replace(' ', '_'), StandardCharsets.UTF_8);
             URI summaryUri = URI.create("https://en.wikipedia.org/api/rest_v1/page/summary/" + titleEncoded);
             HttpRequest sumReq = HttpRequest.newBuilder(summaryUri)
                 .timeout(Duration.ofSeconds(6))
@@ -98,11 +121,21 @@ public class WikipediaAutofillService {
                 return result;
             }
 
+            String extractLower = extract.toLowerCase();
+            boolean isWatchRelated = extractLower.contains("watch")
+                || extractLower.contains("timepiece")
+                || extractLower.contains("horolog")
+                || extractLower.contains("chronograph");
+            if (!isWatchRelated) {
+                result.put("found", false);
+                return result;
+            }
+
             String shortDesc = trimToTwoSentences(extract, 380);
             String combined = (cleanBrand + " " + cleanModel + " " + shortDesc).toLowerCase();
 
             result.put("found", true);
-            result.put("sourceTitle", title);
+            result.put("sourceTitle", matchedTitle);
             result.put("description", shortDesc);
 
             String style = inferStyle(combined);
