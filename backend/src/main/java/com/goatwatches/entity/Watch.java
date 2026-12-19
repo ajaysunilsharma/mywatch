@@ -88,6 +88,10 @@ public class Watch {
     @Column(name = "review_count")
     private Integer reviewCount = 0;
 
+    // Seeded and admin-created/approved watches are verified; community submissions start false
+    @Column(name = "verified")
+    private Boolean verified = true;
+
     @PrePersist
     protected void onCreate() {
         if (id == null) {

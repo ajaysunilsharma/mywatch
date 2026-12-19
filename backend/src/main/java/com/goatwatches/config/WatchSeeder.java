@@ -59,6 +59,7 @@ public class WatchSeeder implements CommandLineRunner {
                         if (seed.getRankingScore() == null) seed.setRankingScore(0.0);
                         if (seed.getSystemRank() == null) seed.setSystemRank(0);
                         if (seed.getReviewCount() == null) seed.setReviewCount(0);
+                        seed.setVerified(true);
                         watchRepository.save(seed);
                         inserted++;
                     }

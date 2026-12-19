@@ -424,7 +424,110 @@
   color: var(--text-secondary);
 }
 
+.mid-add-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  margin: 1.5rem 0;
+  padding: 1rem 1.25rem;
+  background: #FFFFFF;
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--burgundy-700);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+
+.mid-add-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.mid-add-text strong {
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  color: var(--text-primary);
+}
+
+.mid-add-text span {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
 /* Burgundy 3D Movement Exhibition Card */
+.mid-cta-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  margin-top: 2.5rem;
+}
+
+@media (min-width: 820px) {
+  .mid-cta-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+  }
+}
+
+.inline-cta-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1.1rem;
+  padding: 1.45rem 1.5rem;
+  border-radius: var(--radius-lg);
+  background: #FFFFFF;
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+
+.inline-cta-card.add-cta {
+  border-left: 4px solid var(--burgundy-700);
+}
+
+.inline-cta-card.quiz-cta {
+  border-left: 4px solid var(--gold-400);
+  background: linear-gradient(135deg, #FFFFFF 0%, #FBF7F0 100%);
+}
+
+.cta-eyebrow {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--burgundy-700);
+  margin-bottom: 0.35rem;
+}
+
+.inline-cta-card.quiz-cta .cta-eyebrow {
+  color: var(--gold-600);
+}
+
+.inline-cta-card h3 {
+  font-size: 1.28rem;
+  margin-bottom: 0.35rem;
+}
+
+.inline-cta-card p {
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.quiz-cta-btn {
+  border-color: rgba(156, 120, 63, 0.45);
+  color: var(--gold-600);
+}
+
+.quiz-cta-btn:hover {
+  background: var(--gold-soft);
+  border-color: var(--gold-500);
+}
+
 .movement-banner {
   position: relative;
   margin-top: 3.5rem;

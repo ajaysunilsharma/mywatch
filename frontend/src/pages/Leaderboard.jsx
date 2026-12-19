@@ -3,6 +3,7 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { getWatches, getFacets, getMyVotes } from '../utils/api';
 import { parseNaturalQuery, POPULAR_PRESETS, formatPrice } from '../utils/nlFilterParser';
 import WatchCard from '../components/WatchCard';
+import QuickAddWatchModal from '../components/QuickAddWatchModal';
 import heroWatchImg from '../assets/hero-watch-swiss-3d.jpg';
 import movementBgImg from '../assets/movement-3d-bg.jpg';
 import './Leaderboard.css';
@@ -19,6 +20,7 @@ function Leaderboard({ user }) {
   const [nlInput, setNlInput] = useState('');
   const [activePreset, setActivePreset] = useState('all');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [toast, setToast] = useState('');
 
   const filters = useMemo(() => ({
@@ -391,22 +393,27 @@ function Leaderboard({ user }) {
           ) : watches.length === 0 ? (
             <div className="empty-state">
               <h2>No watches match those filters</h2>
-              <p>Try widening your budget or clearing a brand filter.</p>
-              <button
-                type="button"
-                className="btn-outline"
-                onClick={() => {
-                  setNlInput('');
-                  replaceFilters({}, 'all');
-                }}
-              >
-                Reset filters
-              </button>
+              <p>Try widening your budget — or add the missing timepiece in 5 seconds.</p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '0.65rem' }}>
+                <button type="button" className="btn-primary" onClick={() => setQuickAddOpen(true)}>
+                  + Add This Watch
+                </button>
+                <button
+                  type="button"
+                  className="btn-outline"
+                  onClick={() => {
+                    setNlInput('');
+                    replaceFilters({}, 'all');
+                  }}
+                >
+                  Reset filters
+                </button>
+              </div>
             </div>
           ) : (
             <>
               <div className={layout === 'grid' ? 'watches-grid' : 'watches-list'}>
-                {watches.map((watch, idx) => (
+                {watches.slice(0, 8).map((watch, idx) => (
                   <WatchCard
                     key={watch.id}
                     watch={watch}
@@ -419,6 +426,47 @@ function Leaderboard({ user }) {
                     layout={layout}
                   />
                 ))}
+              </div>
+
+              {/* Slim mid-leaderboard community add strip */}
+              <div className="mid-add-strip">
+                <div className="mid-add-text">
+                  <strong>Don&apos;t see your watch in the list?</strong>
+                  <span>Add it in 5 seconds — just brand &amp; model, no photo required.</span>
+                </div>
+                <button type="button" className="btn-primary" onClick={() => setQuickAddOpen(true)}>
+                  + Add It Here
+                </button>
+              </div>
+
+              {watches.length > 8 && (
+                <div className={layout === 'grid' ? 'watches-grid' : 'watches-list'}>
+                  {watches.slice(8).map((watch, idx) => (
+                    <WatchCard
+                      key={watch.id}
+                      watch={watch}
+                      rank={startRank + 8 + idx}
+                      userVote={userVotes[watch.id] || 0}
+                      onVoteUpdate={handleVoteUpdate}
+                      onAuthRequired={showToast}
+                      onDelete={handleDelete}
+                      user={user}
+                      layout={layout}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {/* Quiz Challenge CTA */}
+              <div className="inline-cta-card quiz-cta" style={{ marginTop: '2.25rem' }}>
+                <div>
+                  <span className="cta-eyebrow">Horology Challenge</span>
+                  <h3>How well do you know iconic watches?</h3>
+                  <p>5 quick trivia questions — one at a time, no sign-in needed. Share your rank with friends!</p>
+                </div>
+                <Link to="/quiz" className="btn-outline quiz-cta-btn">
+                  Play 5-Question Quiz →
+                </Link>
               </div>
 
               {totalPages > 1 && (
@@ -468,6 +516,17 @@ function Leaderboard({ user }) {
           </aside>
         </div>
       </section>
+
+      <QuickAddWatchModal
+        isOpen={quickAddOpen}
+        onClose={() => setQuickAddOpen(false)}
+        user={user}
+        brands={facets.brands || []}
+        onAdded={(newWatch) => {
+          setTotalItems((n) => n + 1);
+          setWatches((prev) => [newWatch, ...prev]);
+        }}
+      />
 
       {toast && (
         <div className="toast" role="status">

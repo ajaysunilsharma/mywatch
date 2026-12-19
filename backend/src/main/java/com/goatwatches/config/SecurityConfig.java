@@ -68,12 +68,13 @@ public class SecurityConfig {
                 ).permitAll()
                 // Authenticated user interactions
                 .requestMatchers(HttpMethod.GET, "/api/watches/my-votes").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/watches").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/watches/{id}/reviews").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/watches/{id}/vote").authenticated()
-                // Public catalog browsing, filtering, search, watch details & reviews
+                // Public catalog browsing, filtering, duplicate check, autofill, search, details & reviews
                 .requestMatchers(HttpMethod.GET, "/api/watches", "/api/watches/**").permitAll()
                 // Admin-only mutations
-                .requestMatchers(HttpMethod.POST, "/api/watches").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/watches/{id}/verify").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/watches/{id}").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/watches/{id}").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/admin/**").hasRole("ADMIN")

@@ -8,11 +8,15 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 public interface WatchRepository extends JpaRepository<Watch, String>, JpaSpecificationExecutor<Watch> {
     boolean existsByReferenceNumber(String referenceNumber);
     boolean existsByBrandIgnoreCaseAndModelIgnoreCase(String brand, String model);
+    Optional<Watch> findFirstByBrandIgnoreCaseAndModelIgnoreCase(String brand, String model);
+    long countByCreatedByAndCreatedAtAfter(String createdBy, LocalDateTime after);
 
     @Query("SELECT DISTINCT w.brand FROM Watch w WHERE w.brand IS NOT NULL ORDER BY w.brand ASC")
     List<String> findDistinctBrands();

@@ -3,11 +3,13 @@ package com.goatwatches.controller;
 import com.goatwatches.entity.Review;
 import com.goatwatches.entity.Watch;
 import com.goatwatches.service.WatchService;
+import com.goatwatches.service.WikipediaAutofillService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -22,6 +24,9 @@ public class WatchController {
 
     @Autowired
     private WatchService watchService;
+
+    @Autowired
+    private WikipediaAutofillService wikipediaAutofillService;
 
     @GetMapping
     public ResponseEntity<Map<String, Object>> getWatches(
@@ -52,6 +57,30 @@ public class WatchController {
     @GetMapping("/facets")
     public ResponseEntity<Map<String, Object>> getFacets() {
         return ResponseEntity.ok(watchService.getFacets());
+    }
+
+    @GetMapping("/check-duplicate")
+    public ResponseEntity<Map<String, Object>> checkDuplicate(
+            @RequestParam String brand,
+            @RequestParam String model) {
+        return watchService.findDuplicate(brand, model)
+            .map(w -> ResponseEntity.ok(Map.<String, Object>of(
+                "exists", true,
+                "watch", Map.of(
+                    "id", w.getId(),
+                    "brand", w.getBrand(),
+                    "model", w.getModel(),
+                    "upvotes", w.getUpvotes() == null ? 0 : w.getUpvotes()
+                )
+            )))
+            .orElse(ResponseEntity.ok(Map.of("exists", false)));
+    }
+
+    @GetMapping("/autofill")
+    public ResponseEntity<Map<String, Object>> autofill(
+            @RequestParam(defaultValue = "") String brand,
+            @RequestParam(defaultValue = "") String model) {
+        return ResponseEntity.ok(wikipediaAutofillService.lookup(brand, model));
     }
 
     @GetMapping("/my-votes")
@@ -92,26 +121,46 @@ public class WatchController {
             @RequestParam(required = false) Double priceUsd,
             @RequestParam(required = false) String referenceNumber,
             @RequestParam(required = false) Integer year,
-            @RequestParam String description,
+            @RequestParam(required = false) String description,
             @RequestParam(required = false) String youtubeUrl,
             @RequestParam(required = false) String createdBy,
             @RequestParam(required = false) String imageAuthor,
             @RequestParam(required = false) String imageLicense,
-            @RequestParam(required = false) MultipartFile image) {
+            @RequestParam(required = false) MultipartFile image,
+            Authentication authentication) {
+
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(Map.of("error", "Please sign in to add a watch"));
+        }
+
+        boolean isAdmin = authentication.getAuthorities().stream()
+            .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        String submitter = authentication.getName();
 
         try {
             Watch savedWatch = watchService.createWatch(
                 brand, model, style, movement, originCountry, priceUsd,
-                referenceNumber, year, description, youtubeUrl, createdBy,
-                imageAuthor, imageLicense, image
+                referenceNumber, year, description, youtubeUrl, submitter,
+                imageAuthor, imageLicense, isAdmin, image
             );
             return ResponseEntity.status(HttpStatus.CREATED).body(savedWatch);
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body(Map.of("error", e.getMessage()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(Map.of("error", "Failed to create watch"));
+                .body(Map.of("error", "Failed to add watch"));
         }
+    }
+
+    @PostMapping("/{id}/verify")
+    public ResponseEntity<Watch> verifyWatch(@PathVariable String id) {
+        return watchService.verifyWatch(id)
+            .map(ResponseEntity::ok)
+            .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/{id}/reviews")

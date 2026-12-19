@@ -21,6 +21,14 @@ export const getFacets = () => api.get('/watches/facets');
 
 export const getMyVotes = () => api.get('/watches/my-votes');
 
+export const checkDuplicateWatch = (brand, model) =>
+  api.get('/watches/check-duplicate', { params: { brand, model } });
+
+export const autofillWatch = (brand, model) =>
+  api.get('/watches/autofill', { params: { brand, model } });
+
+export const verifyWatch = (id) => api.post(`/watches/${id}/verify`);
+
 export const searchWatches = (query) => {
   return api.get('/watches/search', { params: { query } });
 };

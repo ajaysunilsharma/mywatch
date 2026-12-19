@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { getWatch, getReviews, createReview, voteWatch, getMyVotes } from '../utils/api';
+import { getWatch, getReviews, createReview, voteWatch, getMyVotes, verifyWatch } from '../utils/api';
 import { validateWatchImage } from '../utils/imageValidator';
 import { formatPrice } from '../utils/nlFilterParser';
 import WatchVisual from '../components/WatchVisual';
@@ -156,9 +156,30 @@ function WatchDetail({ user }) {
             ← Back to Leaderboard
           </button>
           {user?.role === 'ROLE_ADMIN' && (
-            <Link to={`/edit/${id}`} className="btn-burgundy">
-              Edit Watch
-            </Link>
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              {watch.verified === false && (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={async () => {
+                    try {
+                      const res = await verifyWatch(id);
+                      setWatch(res.data);
+                      setToast('Watch marked as verified.');
+                      setTimeout(() => setToast(''), 2600);
+                    } catch {
+                      setToast('Could not verify watch.');
+                      setTimeout(() => setToast(''), 2600);
+                    }
+                  }}
+                >
+                  ✓ Verify
+                </button>
+              )}
+              <Link to={`/edit/${id}`} className="btn-burgundy">
+                Edit Watch
+              </Link>
+            </div>
           )}
         </div>
 
@@ -171,6 +192,7 @@ function WatchDetail({ user }) {
             <div className="detail-brand-row">
               <span className="detail-brand">{watch.brand}</span>
               {watch.style && <span className="watch-style">{watch.style}</span>}
+              {watch.verified === false && <span className="community-badge">Community Added</span>}
             </div>
 
             <h1>{watch.model}</h1>
