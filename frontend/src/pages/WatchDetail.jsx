@@ -91,6 +91,10 @@ function WatchDetail({ user }) {
     const result = await validateWatchImage(file);
     if (result.isValid) {
       setReviewImage(file);
+      if (result.warning) {
+        setToast(result.warning);
+        setTimeout(() => setToast(''), 4000);
+      }
     } else {
       setError(result.error);
       setReviewImage(null);

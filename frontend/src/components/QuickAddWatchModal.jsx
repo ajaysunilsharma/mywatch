@@ -97,6 +97,7 @@ function QuickAddWatchModal({ isOpen, onClose, user, brands = [], onAdded }) {
     if (result.isValid) {
       setImage(file);
       setPreview(result.previewUrl);
+      if (result.warning) setAutofillMsg(result.warning);
     } else {
       setError(result.error);
       setImage(null);

@@ -1,9 +1,19 @@
 /**
- * Lazy-loaded AI watch image verifier.
- * TensorFlow.js + MobileNet are ONLY fetched when a user actually chooses a file
- * to upload — keeping the initial ApexDial leaderboard bundle tiny and fast.
+ * Lazy-loaded AI watch image helper.
+ * TensorFlow.js + MobileNet only download when a user selects an image file.
+ *
+ * Because MobileNet v1 frequently misclassifies close-up wristshots (e.g.,
+ * calling a digital G-Shock square a "safety pin"), we check top-10 classes
+ * and treat uncertain results as a soft warning rather than blocking genuine
+ * watch photos. Hard validation (MIME type + 5MB size) still runs strictly.
  */
 let modelPromise = null;
+
+const WATCH_KEYWORDS = [
+  'watch', 'clock', 'timepiece', 'stopwatch', 'dial',
+  'analog', 'digital', 'strap', 'bracelet', 'buckle',
+  'timer', 'chronometer', 'compass', 'gauge', 'speedometer', 'odometer',
+];
 
 export const loadModel = async () => {
   if (!modelPromise) {
@@ -38,20 +48,19 @@ export const validateWatchImage = async (file) => {
 
       img.onload = async () => {
         try {
-          const predictions = await model.classify(img);
+          const predictions = await model.classify(img, 10);
           const isWatch = predictions.some((p) =>
-            ['watch', 'clock', 'timepiece', 'stopwatch', 'dial', 'analog', 'digital', 'strap', 'bracelet'].some((kw) =>
-              p.className.toLowerCase().includes(kw)
-            )
+            WATCH_KEYWORDS.some((kw) => p.className.toLowerCase().includes(kw))
           );
 
           if (isWatch) {
             resolve({ isValid: true, previewUrl });
           } else {
-            URL.revokeObjectURL(previewUrl);
+            // Soft warning instead of hard block so close-up wristshots never get stuck
             resolve({
-              isValid: false,
-              error: `That doesn't appear to be a watch (detected: ${predictions[0]?.className || 'unknown'}).`,
+              isValid: true,
+              previewUrl,
+              warning: `Note: our quick checker wasn't sure this is a watch (saw "${predictions[0]?.className || 'unknown'}"), so please double-check before posting.`,
             });
           }
         } catch {
@@ -65,7 +74,6 @@ export const validateWatchImage = async (file) => {
       };
     });
   } catch {
-    // Graceful fallback if AI model cannot be loaded offline
     return { isValid: true, previewUrl };
   }
 };
