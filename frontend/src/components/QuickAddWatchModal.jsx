@@ -95,7 +95,7 @@ function QuickAddWatchModal({ isOpen, onClose, user, brands = [], onAdded }) {
     setError('');
     const result = await validateWatchImage(file);
     if (result.isValid) {
-      setImage(file);
+      setImage(result.file || file);
       setPreview(result.previewUrl);
       if (result.warning) setAutofillMsg(result.warning);
     } else {

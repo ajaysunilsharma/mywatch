@@ -37,7 +37,7 @@ function AddWatch() {
     setError('');
     const result = await validateWatchImage(file);
     if (result.isValid) {
-      setImage(file);
+      setImage(result.file || file);
       setPreview(result.previewUrl);
     } else {
       setError(result.error);
