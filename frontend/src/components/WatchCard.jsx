@@ -120,7 +120,10 @@ function WatchCard({
         <div className="watch-card-body">
           <div className="watch-card-kicker">
             <span className="watch-brand">{watch.brand}</span>
-            {watch.style && <span className="watch-style">{watch.style}</span>}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              {watch.verified === false && <span className="community-badge">Community</span>}
+              {watch.style && <span className="watch-style">{watch.style}</span>}
+            </div>
           </div>
           <h3 className="watch-model">{watch.model}</h3>
           <p className="watch-desc">{watch.description}</p>

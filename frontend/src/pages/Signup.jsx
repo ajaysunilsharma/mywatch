@@ -5,6 +5,7 @@ import api from '../utils/api';
 import crownBgImg from '../assets/crown-detail-3d.jpg';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
+const GOOGLE_AUTH_ENABLED = import.meta.env.VITE_GOOGLE_AUTH_ENABLED === 'true';
 
 function Signup() {
   const [email, setEmail] = useState('');
@@ -117,15 +118,19 @@ function Signup() {
           </button>
         </form>
 
-        <div className="auth-divider">or</div>
-        <button
-          type="button"
-          onClick={() => handleOAuthLogin('google')}
-          className="btn-outline"
-          style={{ width: '100%' }}
-        >
-          Sign up with Google
-        </button>
+        {GOOGLE_AUTH_ENABLED && (
+          <>
+            <div className="auth-divider">or</div>
+            <button
+              type="button"
+              onClick={() => handleOAuthLogin('google')}
+              className="btn-outline"
+              style={{ width: '100%' }}
+            >
+              Sign up with Google
+            </button>
+          </>
+        )}
 
         <p className="auth-footer-text">
           Already a member? <Link to="/login">Sign in</Link>

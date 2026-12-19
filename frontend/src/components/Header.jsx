@@ -31,6 +31,7 @@ function Header({ user, onLogout }) {
 
           <nav className="nav desktop-nav">
             <Link to="/" className="nav-link">Leaderboard</Link>
+            <Link to="/quiz" className="nav-link">Quiz</Link>
             {user?.role === 'ROLE_ADMIN' && (
               <Link to="/add" className="nav-link nav-admin">+ Add Watch</Link>
             )}
@@ -67,6 +68,7 @@ function Header({ user, onLogout }) {
             </div>
             <div className="mobile-links">
               <Link to="/" onClick={closeMenu} className="mobile-link">Leaderboard</Link>
+              <Link to="/quiz" onClick={closeMenu} className="mobile-link">5-Question Quiz</Link>
               {user?.role === 'ROLE_ADMIN' && (
                 <Link to="/add" onClick={closeMenu} className="mobile-link">+ Add Watch</Link>
               )}

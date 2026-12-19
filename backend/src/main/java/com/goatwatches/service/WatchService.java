@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.time.LocalDateTime;
 import java.util.*;
 
 @Service
@@ -163,14 +164,22 @@ public class WatchService {
         return watchRepository.findById(id);
     }
 
+    public Optional<Watch> findDuplicate(String brand, String model) {
+        if (brand == null || brand.isBlank() || model == null || model.isBlank()) {
+            return Optional.empty();
+        }
+        return watchRepository.findFirstByBrandIgnoreCaseAndModelIgnoreCase(brand.trim(), model.trim());
+    }
+
     public Watch createWatch(Watch watch) {
         if (watchRepository.existsByBrandIgnoreCaseAndModelIgnoreCase(
                 watch.getBrand(), watch.getModel())) {
-            throw new IllegalArgumentException("Watch already exists");
+            throw new IllegalArgumentException("Watch already exists on ApexDial");
         }
         return watchRepository.save(watch);
     }
 
+    @Transactional
     public Watch createWatch(
             String brand,
             String model,
@@ -185,31 +194,80 @@ public class WatchService {
             String createdBy,
             String imageAuthor,
             String imageLicense,
+            boolean isAdmin,
             MultipartFile image) throws IOException {
 
+        String cleanBrand = brand == null ? "" : brand.trim();
+        String cleanModel = model == null ? "" : model.trim();
+        if (cleanBrand.length() < 2 || cleanModel.length() < 1) {
+            throw new IllegalArgumentException("Please enter both brand and model name");
+        }
+
+        if (watchRepository.existsByBrandIgnoreCaseAndModelIgnoreCase(cleanBrand, cleanModel)) {
+            throw new IllegalArgumentException("Watch already exists on ApexDial");
+        }
+
+        String submitter = (createdBy != null && !createdBy.isBlank()) ? createdBy.trim() : "Community";
+        if (!isAdmin && !"Community".equals(submitter)) {
+            long recentCount = watchRepository.countByCreatedByAndCreatedAtAfter(
+                submitter, LocalDateTime.now().minusHours(1)
+            );
+            if (recentCount >= 5) {
+                throw new SecurityException("You can add up to 5 watches per hour. Please try again shortly.");
+            }
+        }
+
         Watch watch = new Watch();
-        watch.setBrand(brand.trim());
-        watch.setModel(model.trim());
-        watch.setStyle(style);
-        watch.setMovement(movement);
-        watch.setOriginCountry(originCountry);
+        watch.setBrand(cleanBrand);
+        watch.setModel(cleanModel);
+        watch.setStyle((style != null && !style.isBlank()) ? style.trim() : "Everyday");
+        watch.setMovement((movement != null && !movement.isBlank()) ? movement.trim() : null);
+        watch.setOriginCountry((originCountry != null && !originCountry.isBlank()) ? originCountry.trim() : null);
         watch.setPriceUsd(priceUsd);
         if (referenceNumber != null && !referenceNumber.isBlank()) {
             watch.setReferenceNumber(referenceNumber.trim());
         }
         watch.setYear(year);
-        watch.setDescription(description.trim());
-        watch.setYoutubeUrl(youtubeUrl);
+        String cleanDesc = (description != null && !description.isBlank())
+            ? description.trim()
+            : ("Added by the ApexDial community — share your thoughts, specs, or wristshot of the " + cleanBrand + " " + cleanModel + ".");
+        watch.setDescription(cleanDesc);
+        watch.setYoutubeUrl((youtubeUrl != null && !youtubeUrl.isBlank()) ? youtubeUrl.trim() : null);
         watch.setImageAuthor(imageAuthor);
         watch.setImageLicense(imageLicense != null && !imageLicense.isBlank() ? imageLicense : "Community Upload");
-        watch.setCreatedBy(createdBy != null && !createdBy.isBlank() ? createdBy : "ApexDial");
+        watch.setCreatedBy(submitter);
+        watch.setVerified(isAdmin);
 
         if (image != null && !image.isEmpty()) {
             String imageUrl = fileStorageService.storeFile(image);
             watch.setThumbnailUrl(imageUrl);
         }
 
-        return createWatch(watch);
+        Watch saved = watchRepository.save(watch);
+
+        // Automatically cast the submitter's initial +1 upvote so new entries enter the ranking immediately
+        if (!"Community".equals(submitter)) {
+            Vote initialVote = new Vote();
+            initialVote.setWatchId(saved.getId());
+            initialVote.setVoterToken(submitter);
+            initialVote.setVoteValue(1);
+            voteRepository.save(initialVote);
+            saved.setUpvotes(1);
+            saved.setDownvotes(0);
+            saved.setNetVotes(1);
+            saved.setRankingScore(calculateWilsonScore(1, 0));
+            saved = watchRepository.save(saved);
+        }
+
+        return saved;
+    }
+
+    @Transactional
+    public Optional<Watch> verifyWatch(String id) {
+        return watchRepository.findById(id).map(watch -> {
+            watch.setVerified(true);
+            return watchRepository.save(watch);
+        });
     }
 
     @Transactional

@@ -5,6 +5,7 @@ import Leaderboard from './pages/Leaderboard';
 import AddWatch from './pages/AddWatch';
 import EditWatch from './pages/EditWatch';
 import WatchDetail from './pages/WatchDetail';
+import Quiz from './pages/Quiz';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import ResetPassword from './pages/ResetPassword';
@@ -70,6 +71,7 @@ function App() {
                 {/* Public browsing — no sign-in required */}
                 <Route path="/" element={<Leaderboard user={user} />} />
                 <Route path="/watch/:id" element={<WatchDetail user={user} />} />
+                <Route path="/quiz" element={<Quiz />} />
                 <Route path="/health" element={<div className="container" style={{ padding: '2rem' }}>OK</div>} />
 
                 {/* Auth routes */}
