@@ -44,6 +44,127 @@
   line-height: 1.55;
 }
 
+.footer-links {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-shrink: 0;
+}
+
+.footer-links a {
+  color: rgba(247, 241, 235, 0.85);
+  font-weight: 500;
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.footer-links a:hover {
+  color: var(--gold-300);
+  border-bottom-color: var(--gold-300);
+}
+
+/* Legal pages (Privacy Policy & Terms) */
+.legal-page {
+  max-width: 780px;
+  padding: 2rem 1rem 1rem;
+}
+
+.legal-back {
+  display: inline-block;
+  margin-bottom: 1.25rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--burgundy-700);
+}
+
+.legal-back:hover {
+  text-decoration: underline;
+}
+
+.legal-card {
+  background: #FFFFFF;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 1.75rem 1.4rem;
+  box-shadow: var(--shadow-sm, 0 8px 24px rgba(24, 17, 20, 0.06));
+}
+
+@media (min-width: 640px) {
+  .legal-card {
+    padding: 2.5rem 2.75rem;
+  }
+}
+
+.legal-kicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--burgundy-700);
+  margin-bottom: 0.35rem;
+}
+
+.legal-card h1 {
+  font-size: 2rem;
+  color: var(--burgundy-800);
+  margin-bottom: 0.3rem;
+}
+
+.legal-updated {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  margin-bottom: 1.75rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.legal-card section {
+  margin-bottom: 1.5rem;
+}
+
+.legal-card section:last-child {
+  margin-bottom: 0;
+}
+
+.legal-card h2 {
+  font-size: 1.15rem;
+  color: var(--text-primary);
+  margin-bottom: 0.5rem;
+}
+
+.legal-card p,
+.legal-card li {
+  font-size: 0.94rem;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+
+.legal-card ul {
+  margin: 0.5rem 0 0.75rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.legal-card a {
+  color: var(--burgundy-700);
+  font-weight: 600;
+}
+
+.legal-card a:hover {
+  text-decoration: underline;
+}
+
+.legal-card code {
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  background: rgba(110, 20, 45, 0.06);
+  color: var(--burgundy-800);
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+}
+
 /* Auth pages — crisp white card over burgundy 3D crown accent */
 .auth-page {
   position: relative;
