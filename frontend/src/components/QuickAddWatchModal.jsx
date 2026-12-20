@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { checkDuplicateWatch, autofillWatch, createWatch } from '../utils/api';
 import { validateWatchImage } from '../utils/imageValidator';
+import PhotoUploader from './PhotoUploader';
 import './QuickAddWatchModal.css';
 
 function QuickAddWatchModal({ isOpen, onClose, user, brands = [], onAdded }) {
@@ -88,8 +89,7 @@ function QuickAddWatchModal({ isOpen, onClose, user, brands = [], onAdded }) {
     }
   };
 
-  const handleImageChange = async (e) => {
-    const file = e.target.files[0];
+  const handleImageFile = async (file) => {
     if (!file) return;
     setValidatingImg(true);
     setError('');
@@ -102,9 +102,15 @@ function QuickAddWatchModal({ isOpen, onClose, user, brands = [], onAdded }) {
       setError(result.error);
       setImage(null);
       setPreview(null);
-      if (fileRef.current) fileRef.current.value = '';
     }
     setValidatingImg(false);
+  };
+
+  const handleClearImage = () => {
+    setImage(null);
+    setPreview(null);
+    setOwnedAck(false);
+    if (fileRef.current) fileRef.current.value = '';
   };
 
   const handleSubmit = async (e) => {
@@ -219,6 +225,28 @@ function QuickAddWatchModal({ isOpen, onClose, user, brands = [], onAdded }) {
               </div>
             )}
 
+            <div className="form-group">
+              <label>
+                Wristshot Photo (optional · leave blank for burgundy dial art)
+              </label>
+              <PhotoUploader
+                idPrefix="qa-photo"
+                onFileSelect={handleImageFile}
+                onClear={handleClearImage}
+                previewUrl={preview}
+                fileName={image?.name}
+                validating={validatingImg}
+                disabled={submitting}
+              />
+            </div>
+
+            {image && (
+              <label className="ownership-check" style={{ marginBottom: '0.9rem' }}>
+                <input type="checkbox" checked={ownedAck} onChange={(e) => setOwnedAck(e.target.checked)} />
+                <span>I own the rights to this photo and grant ApexDial a license to display it.</span>
+              </label>
+            )}
+
             <div className="modal-helper-row">
               <button
                 type="button"
@@ -302,33 +330,6 @@ function QuickAddWatchModal({ isOpen, onClose, user, brands = [], onAdded }) {
                     placeholder="What makes this timepiece special?"
                   />
                 </div>
-
-                <div className="form-group">
-                  <label htmlFor="qa-image">
-                    Photo (optional · leave blank for our burgundy dial illustration)
-                  </label>
-                  <input
-                    id="qa-image"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={handleImageChange}
-                    ref={fileRef}
-                    disabled={validatingImg}
-                  />
-                  {validatingImg && <p className="validating-hint">Verifying watch photo with on-device AI…</p>}
-                  {preview && (
-                    <div className="modal-preview">
-                      <img src={preview} alt="Preview" />
-                    </div>
-                  )}
-                </div>
-
-                {image && (
-                  <label className="ownership-check">
-                    <input type="checkbox" checked={ownedAck} onChange={(e) => setOwnedAck(e.target.checked)} />
-                    <span>I own the rights to this photo and grant ApexDial a license to display it.</span>
-                  </label>
-                )}
               </div>
             )}
 

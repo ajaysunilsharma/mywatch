@@ -1,10 +1,13 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { getWatch, getReviews, createReview, voteWatch, getMyVotes, verifyWatch } from '../utils/api';
+import { FaCamera, FaShareAlt } from 'react-icons/fa';
+import { getWatch, getReviews, createReview, voteWatch, getMyVotes, verifyWatch, uploadWatchPhoto } from '../utils/api';
 import { validateWatchImage } from '../utils/imageValidator';
 import { formatPrice } from '../utils/nlFilterParser';
 import WatchVisual from '../components/WatchVisual';
+import PhotoUploader from '../components/PhotoUploader';
 import crownBgImg from '../assets/crown-detail-3d.jpg';
+import '../components/QuickAddWatchModal.css';
 import './WatchDetail.css';
 
 function WatchDetail({ user }) {
@@ -20,13 +23,29 @@ function WatchDetail({ user }) {
 
   const [content, setContent] = useState('');
   const [reviewImage, setReviewImage] = useState(null);
+  const [reviewPreview, setReviewPreview] = useState(null);
   const [ownedAck, setOwnedAck] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [isValidating, setIsValidating] = useState(false);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
+  const [toastAuth, setToastAuth] = useState(false);
   const [voting, setVoting] = useState(false);
-  const fileInputRef = useRef(null);
+
+  // Clickable "Photo wanted" modal state
+  const [photoModalOpen, setPhotoModalOpen] = useState(false);
+  const [coverFile, setCoverFile] = useState(null);
+  const [coverPreview, setCoverPreview] = useState(null);
+  const [coverOwnedAck, setCoverOwnedAck] = useState(false);
+  const [coverValidating, setCoverValidating] = useState(false);
+  const [coverUploading, setCoverUploading] = useState(false);
+  const [coverError, setCoverError] = useState('');
+
+  const showToast = (msg, needsAuth = false, ms = 3200) => {
+    setToast(msg);
+    setToastAuth(needsAuth);
+    setTimeout(() => { setToast(''); setToastAuth(false); }, ms);
+  };
 
   useEffect(() => {
     loadWatch();
@@ -65,8 +84,7 @@ function WatchDetail({ user }) {
 
   const handleVote = async (voteValue) => {
     if (!user) {
-      setToast('Sign in to cast your vote on this timepiece.');
-      setTimeout(() => setToast(''), 3200);
+      showToast('Sign in to cast your vote on this timepiece.', true);
       return;
     }
     if (voting) return;
@@ -83,24 +101,94 @@ function WatchDetail({ user }) {
     }
   };
 
-  const handleImageChange = async (e) => {
-    const file = e.target.files[0];
+  const handleImageFile = async (file) => {
     if (!file) return;
     setIsValidating(true);
     setError('');
     const result = await validateWatchImage(file);
     if (result.isValid) {
       setReviewImage(result.file || file);
+      setReviewPreview(result.previewUrl);
       if (result.warning) {
-        setToast(result.warning);
-        setTimeout(() => setToast(''), 4000);
+        showToast(result.warning, false, 4500);
       }
     } else {
       setError(result.error);
       setReviewImage(null);
-      if (fileInputRef.current) fileInputRef.current.value = '';
+      setReviewPreview(null);
     }
     setIsValidating(false);
+  };
+
+  const handleClearReviewImage = () => {
+    setReviewImage(null);
+    setReviewPreview(null);
+    setOwnedAck(false);
+  };
+
+  const handleCoverFile = async (file) => {
+    if (!file) return;
+    setCoverValidating(true);
+    setCoverError('');
+    const result = await validateWatchImage(file);
+    if (result.isValid) {
+      setCoverFile(result.file || file);
+      setCoverPreview(result.previewUrl);
+      if (result.warning) showToast(result.warning, false, 4500);
+    } else {
+      setCoverError(result.error);
+      setCoverFile(null);
+      setCoverPreview(null);
+    }
+    setCoverValidating(false);
+  };
+
+  const handleCoverUpload = async (e) => {
+    e.preventDefault();
+    if (!coverFile) {
+      setCoverError('Please take or select a wristshot first.');
+      return;
+    }
+    if (!coverOwnedAck) {
+      setCoverError('Please confirm you own this photo.');
+      return;
+    }
+    setCoverUploading(true);
+    setCoverError('');
+    try {
+      const data = new FormData();
+      data.append('image', coverFile);
+      const res = await uploadWatchPhoto(id, data);
+      setWatch(res.data);
+      setPhotoModalOpen(false);
+      setCoverFile(null);
+      setCoverPreview(null);
+      setCoverOwnedAck(false);
+      showToast('Wristshot uploaded — it is now the leaderboard cover!');
+    } catch (err) {
+      setCoverError(err.response?.data?.error || 'Failed to upload wristshot.');
+    } finally {
+      setCoverUploading(false);
+    }
+  };
+
+  const handleShare = async () => {
+    const shareUrl = `${window.location.origin}/watch/${id}`;
+    const shareText = `Check out the ${watch.brand} ${watch.model} on ApexDial — vote & share your take!`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `${watch.brand} ${watch.model} | ApexDial`, text: shareText, url: shareUrl });
+        return;
+      } catch {
+        // User cancelled or unsupported — fall back to clipboard
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showToast('Link copied — paste it in your group chat!');
+    } catch {
+      showToast('Copy the URL from your browser bar to share.');
+    }
   };
 
   const handleReviewSubmit = async (e) => {
@@ -122,11 +210,12 @@ function WatchDetail({ user }) {
       await createReview(id, data);
       setContent('');
       setReviewImage(null);
+      setReviewPreview(null);
       setOwnedAck(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
       setReviewPage(0);
       loadReviews();
       loadWatch();
+      showToast(reviewImage ? 'Review posted! Wristshot live.' : 'Review posted!');
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to post review.');
     } finally {
@@ -188,8 +277,35 @@ function WatchDetail({ user }) {
         </div>
 
         <div className="detail-hero-grid">
-          <div className="detail-media-card">
+          <div
+            className={`detail-media-card ${!watch.thumbnailUrl ? 'photo-wanted-clickable' : ''}`}
+            onClick={() => {
+              if (watch.thumbnailUrl) return;
+              if (!user) {
+                showToast('Sign in to upload a wristshot for this watch.', true);
+                return;
+              }
+              setCoverError('');
+              setPhotoModalOpen(true);
+            }}
+            role={!watch.thumbnailUrl ? 'button' : undefined}
+            tabIndex={!watch.thumbnailUrl ? 0 : undefined}
+            onKeyDown={(e) => {
+              if (!watch.thumbnailUrl && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                if (!user) showToast('Sign in to upload a wristshot for this watch.', true);
+                else setPhotoModalOpen(true);
+              }
+            }}
+            aria-label={!watch.thumbnailUrl ? 'Upload a wristshot for this watch' : undefined}
+          >
             <WatchVisual watch={watch} showAttribution />
+            {!watch.thumbnailUrl && (
+              <div className="photo-wanted-cta">
+                <FaCamera size={13} aria-hidden="true" />
+                <span>Add Wristshot</span>
+              </div>
+            )}
           </div>
 
           <div className="detail-info">
@@ -255,6 +371,11 @@ function WatchDetail({ user }) {
                 </button>
               </div>
 
+              <button type="button" onClick={handleShare} className="btn-outline detail-share-btn">
+                <FaShareAlt size={13} aria-hidden="true" />
+                <span>Share</span>
+              </button>
+
               {watch.youtubeUrl && (
                 <a
                   href={watch.youtubeUrl}
@@ -289,20 +410,21 @@ function WatchDetail({ user }) {
               </div>
 
               <div className="form-group">
-                <label htmlFor="review-image">
-                  Add your wristshot (optional · JPEG/PNG/WebP, max 5MB · verified automatically)
+                <label>
+                  Add your wristshot (optional)
+                  {(!watch.thumbnailUrl || (watch.imageSourceUrl && watch.imageSourceUrl.includes('wikimedia.org'))) && (
+                    <span className="cover-tip"> · Your photo becomes the leaderboard cover!</span>
+                  )}
                 </label>
-                <input
-                  type="file"
-                  id="review-image"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={handleImageChange}
-                  ref={fileInputRef}
-                  disabled={isValidating}
+                <PhotoUploader
+                  idPrefix="review-photo"
+                  onFileSelect={handleImageFile}
+                  onClear={handleClearReviewImage}
+                  previewUrl={reviewPreview}
+                  fileName={reviewImage?.name}
+                  validating={isValidating}
+                  disabled={submitting}
                 />
-                {isValidating && (
-                  <p className="validating-hint">Verifying watch photo with on-device AI…</p>
-                )}
               </div>
 
               {reviewImage && (
@@ -374,12 +496,78 @@ function WatchDetail({ user }) {
         </section>
       </div>
 
+      {photoModalOpen && (
+        <div
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !coverUploading) setPhotoModalOpen(false);
+          }}
+        >
+          <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="upload-cover-title">
+            <div className="modal-header">
+              <div>
+                <span className="modal-eyebrow">Claim This Dial</span>
+                <h2 id="upload-cover-title">Upload {watch.brand} {watch.model}</h2>
+              </div>
+              <button
+                type="button"
+                className="modal-close"
+                onClick={() => setPhotoModalOpen(false)}
+                aria-label="Close"
+                disabled={coverUploading}
+              >
+                ✕
+              </button>
+            </div>
+            <p className="auth-subtitle" style={{ marginBottom: '1rem' }}>
+              Your wristshot will replace the default illustration on the leaderboard with permanent credit to <strong>@{user?.username}</strong>.
+            </p>
+            {coverError && <div className="error-message" style={{ marginBottom: '0.85rem' }}>{coverError}</div>}
+            <form onSubmit={handleCoverUpload}>
+              <PhotoUploader
+                idPrefix="cover-photo"
+                onFileSelect={handleCoverFile}
+                onClear={() => {
+                  setCoverFile(null);
+                  setCoverPreview(null);
+                  setCoverOwnedAck(false);
+                }}
+                previewUrl={coverPreview}
+                fileName={coverFile?.name}
+                validating={coverValidating}
+                disabled={coverUploading}
+              />
+              {coverFile && (
+                <label className="ownership-check" style={{ marginTop: '0.9rem' }}>
+                  <input
+                    type="checkbox"
+                    checked={coverOwnedAck}
+                    onChange={(e) => setCoverOwnedAck(e.target.checked)}
+                  />
+                  <span>I confirm I took or own this photo and grant ApexDial a license to display it.</span>
+                </label>
+              )}
+              <div className="modal-actions" style={{ marginTop: '1.15rem', display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
+                <button type="button" className="btn-outline" onClick={() => setPhotoModalOpen(false)} disabled={coverUploading}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn-primary" disabled={coverUploading || coverValidating || !coverFile}>
+                  {coverUploading ? 'Uploading…' : 'Set as Leaderboard Photo'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {toast && (
         <div className="toast" role="status">
-          {toast}{' '}
-          <Link to="/login" style={{ color: '#F4DEBA', fontWeight: 600, marginLeft: '0.4rem', textDecoration: 'underline' }}>
-            Sign in →
-          </Link>
+          {toast}
+          {toastAuth && (
+            <Link to="/login" style={{ color: '#F4DEBA', fontWeight: 600, marginLeft: '0.4rem', textDecoration: 'underline' }}>
+              Sign in →
+            </Link>
+          )}
         </div>
       )}
     </div>

@@ -5,7 +5,7 @@
   --bg-elevated: #FFFFFF;
   --bg-card: #FFFFFF;
   --bg-card-hover: #FFFFFF;
-  --bg-input: #FFFFFF;
+  --bg-input: #FCFBF9;
   --bg-subtle: #F2ECE6;
 
   --burgundy-900: #3D0A19;
@@ -27,6 +27,7 @@
   --text-muted: #7F6F75;
 
   --border-subtle: rgba(24, 17, 20, 0.09);
+  --border-input: #CFC7CB;
   --border-strong: rgba(110, 20, 45, 0.24);
   --border-burgundy: rgba(110, 20, 45, 0.34);
 
@@ -107,7 +108,7 @@ input, textarea, select {
   font-size: 0.94rem;
   color: var(--text-primary);
   background: var(--bg-input);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-input);
   border-radius: var(--radius-sm);
   padding: 0.68rem 0.9rem;
   outline: none;

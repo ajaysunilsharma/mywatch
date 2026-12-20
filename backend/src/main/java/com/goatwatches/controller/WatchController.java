@@ -160,6 +160,32 @@ public class WatchController {
         }
     }
 
+    @PostMapping(value = "/{id}/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> uploadWatchPhoto(
+            @PathVariable String id,
+            @RequestParam("image") MultipartFile image,
+            Principal principal,
+            Authentication authentication) {
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(Map.of("error", "Please sign in to upload a wristshot"));
+        }
+        boolean isAdmin = authentication != null && authentication.getAuthorities().stream()
+            .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        try {
+            Watch updated = watchService.uploadWatchPhoto(id, image, authentication, isAdmin);
+            return ResponseEntity.ok(updated);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            log.error("Failed to upload photo for watch {}: {}", id, e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(Map.of("error", "Failed to upload wristshot"));
+        }
+    }
+
     @PostMapping("/{id}/verify")
     public ResponseEntity<Watch> verifyWatch(@PathVariable String id) {
         return watchService.verifyWatch(id)

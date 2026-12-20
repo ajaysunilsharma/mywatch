@@ -57,7 +57,9 @@ function WatchCard({
   if (layout === 'list') {
     return (
       <div className="watch-row">
-        <div className={`rank-num ${rankBadgeClass}`}>#{rank}</div>
+        <div className={`rank-num ${rankBadgeClass}`} title={watch._isTied ? `Tied for #${rank}` : undefined}>
+          {watch._isTied ? `T${rank}` : `#${rank}`}
+        </div>
         <Link to={`/watch/${watch.id}`} className="watch-row-main">
           <div className="watch-row-thumb">
             <WatchVisual watch={watch} />
@@ -108,7 +110,9 @@ function WatchCard({
       <Link to={`/watch/${watch.id}`} className="watch-card-link">
         <div className="watch-card-media">
           <WatchVisual watch={watch} />
-          <div className={`rank-badge ${rankBadgeClass}`}>#{rank}</div>
+          <div className={`rank-badge ${rankBadgeClass}`} title={watch._isTied ? `Tied for #${rank}` : undefined}>
+            {watch._isTied ? `T${rank}` : `#${rank}`}
+          </div>
           {watch.imageSourceUrl && watch.thumbnailUrl && (
             <span className="cc-badge" title={`Source: ${watch.imageAuthor || 'Wikimedia Commons'} (${watch.imageLicense || 'CC'})`}>
               CC

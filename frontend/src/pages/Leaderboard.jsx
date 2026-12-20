@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { getWatches, getFacets, getMyVotes } from '../utils/api';
 import { parseNaturalQuery, POPULAR_PRESETS, formatPrice } from '../utils/nlFilterParser';
@@ -21,7 +21,9 @@ function Leaderboard({ user }) {
   const [activePreset, setActivePreset] = useState('all');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [showFab, setShowFab] = useState(false);
   const [toast, setToast] = useState('');
+  const heroCtaRef = useRef(null);
 
   const filters = useMemo(() => ({
     sort: searchParams.get('sort') || 'top',
@@ -86,6 +88,33 @@ function Leaderboard({ user }) {
     return () => { cancelled = true; };
   }, [filters]);
 
+  useEffect(() => {
+    if (searchParams.get('add') === '1') {
+      setQuickAddOpen(true);
+      const next = new URLSearchParams(searchParams);
+      next.delete('add');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  useEffect(() => {
+    const openQuickAdd = () => setQuickAddOpen(true);
+    window.addEventListener('apexdial:quick-add', openQuickAdd);
+    return () => window.removeEventListener('apexdial:quick-add', openQuickAdd);
+  }, []);
+
+  // Only show the floating mobile + Add Watch pill after the hero CTA scrolls out of view
+  useEffect(() => {
+    const el = heroCtaRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setShowFab(!entry.isIntersecting),
+      { threshold: 0.1 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   const showToast = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(''), 3200);
@@ -127,6 +156,26 @@ function Leaderboard({ user }) {
 
   const startRank = filters.page * 24 + 1;
 
+  const rankedWatches = useMemo(() => {
+    const isVoteSort = !filters.sort || filters.sort === 'top' || filters.sort === 'votes';
+    let currentRank = startRank;
+    const enriched = watches.map((w, idx) => {
+      if (isVoteSort && idx > 0) {
+        const prev = watches[idx - 1];
+        const sameVotes =
+          (w.upvotes || 0) === (prev.upvotes || 0) &&
+          (w.downvotes || 0) === (prev.downvotes || 0);
+        if (!sameVotes) currentRank = startRank + idx;
+      } else {
+        currentRank = startRank + idx;
+      }
+      return { ...w, _rank: currentRank };
+    });
+    const counts = {};
+    enriched.forEach((w) => { counts[w._rank] = (counts[w._rank] || 0) + 1; });
+    return enriched.map((w) => ({ ...w, _isTied: isVoteSort && counts[w._rank] > 1 }));
+  }, [watches, startRank, filters.sort]);
+
   return (
     <div className="leaderboard">
       {/* White Swiss Editorial Hero with Bespoke 3D Burgundy Watch */}
@@ -148,9 +197,37 @@ function Leaderboard({ user }) {
               Explore iconic timepieces across every era and budget. Ask naturally, compare by style or origin, and upvote the pieces that belong in every collection.
             </p>
 
-            {/* Mobile watch showcase */}
-            <div className="hero-mobile-watch" aria-hidden="true">
-              <img src={heroWatchImg} alt="" />
+            {/* Mobile integrated watch + stats showcase (fills the left studio space cleanly) */}
+            <div className="hero-mobile-card">
+              <img src={heroWatchImg} alt="Luxury burgundy dial timepiece" className="hero-mobile-img" />
+              <div className="hero-mobile-overlay">
+                <div className="mobile-stat">
+                  <strong>{facets.totalWatches || totalItems || '—'}</strong>
+                  <span>Curated Icons</span>
+                </div>
+                <div className="mobile-stat">
+                  <strong>{facets.brands?.length || '—'}</strong>
+                  <span>Maisons</span>
+                </div>
+                <div className="mobile-stat">
+                  <strong>Wilson</strong>
+                  <span>Fair Ranking</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Primary Hero CTA row — above the fold on mobile & desktop */}
+            <div className="hero-actions" ref={heroCtaRef}>
+              <button
+                type="button"
+                className="btn-primary hero-add-btn"
+                onClick={() => setQuickAddOpen(true)}
+              >
+                + Add My Watch
+              </button>
+              <Link to="/quiz" className="btn-outline hero-quiz-btn">
+                5-Q Quiz
+              </Link>
             </div>
 
             {/* Natural-language command bar */}
@@ -160,7 +237,7 @@ function Leaderboard({ user }) {
                 type="text"
                 value={nlInput}
                 onChange={(e) => setNlInput(e.target.value)}
-                placeholder='Ask: "most loved diver under $1000" or "best Rolex"'
+                placeholder='Ask: "diver under $1000" or "best Rolex"'
                 aria-label="Natural language watch filter"
               />
               <button type="submit" className="btn-primary nl-submit">
@@ -185,7 +262,7 @@ function Leaderboard({ user }) {
               ))}
             </div>
 
-            <div className="hero-stats">
+            <div className="hero-stats desktop-hero-stats">
               <div className="stat-item">
                 <strong>{facets.totalWatches || totalItems || '—'}</strong>
                 <span>Curated Icons</span>
@@ -378,7 +455,7 @@ function Leaderboard({ user }) {
                   className={layout === 'list' ? 'active' : ''}
                   onClick={() => setLayout('list')}
                 >
-                  Leaderboard
+                  List
                 </button>
               </div>
             </div>
@@ -386,9 +463,17 @@ function Leaderboard({ user }) {
 
           {/* Results */}
           {loading ? (
-            <div className="loading-screen">
-              <div className="spinner" />
-              <span>Curating leaderboard…</span>
+            <div className="watches-grid skeleton-grid" aria-label="Loading watches">
+              {[...Array(8)].map((_, i) => (
+                <div key={i} className="skeleton-card">
+                  <div className="skeleton-media shimmer" />
+                  <div className="skeleton-body">
+                    <div className="skeleton-line short shimmer" />
+                    <div className="skeleton-line shimmer" />
+                    <div className="skeleton-line med shimmer" />
+                  </div>
+                </div>
+              ))}
             </div>
           ) : watches.length === 0 ? (
             <div className="empty-state">
@@ -413,11 +498,11 @@ function Leaderboard({ user }) {
           ) : (
             <>
               <div className={layout === 'grid' ? 'watches-grid' : 'watches-list'}>
-                {watches.slice(0, 8).map((watch, idx) => (
+                {rankedWatches.slice(0, 4).map((watch) => (
                   <WatchCard
                     key={watch.id}
                     watch={watch}
-                    rank={startRank + idx}
+                    rank={watch._rank}
                     userVote={userVotes[watch.id] || 0}
                     onVoteUpdate={handleVoteUpdate}
                     onAuthRequired={showToast}
@@ -428,24 +513,24 @@ function Leaderboard({ user }) {
                 ))}
               </div>
 
-              {/* Slim mid-leaderboard community add strip */}
+              {/* Slim mid-leaderboard community add strip (placed after card #4 for mobile visibility) */}
               <div className="mid-add-strip">
                 <div className="mid-add-text">
                   <strong>Don&apos;t see your watch in the list?</strong>
                   <span>Add it in 5 seconds — just brand &amp; model, no photo required.</span>
                 </div>
                 <button type="button" className="btn-primary" onClick={() => setQuickAddOpen(true)}>
-                  + Add It Here
+                  + Add My Watch
                 </button>
               </div>
 
-              {watches.length > 8 && (
+              {rankedWatches.length > 4 && (
                 <div className={layout === 'grid' ? 'watches-grid' : 'watches-list'}>
-                  {watches.slice(8).map((watch, idx) => (
+                  {rankedWatches.slice(4).map((watch) => (
                     <WatchCard
                       key={watch.id}
                       watch={watch}
-                      rank={startRank + 8 + idx}
+                      rank={watch._rank}
                       userVote={userVotes[watch.id] || 0}
                       onVoteUpdate={handleVoteUpdate}
                       onAuthRequired={showToast}
@@ -527,6 +612,18 @@ function Leaderboard({ user }) {
           setWatches((prev) => [newWatch, ...prev]);
         }}
       />
+
+      {/* Mobile thumb-zone floating CTA — glides in only after hero CTA scrolls out */}
+      <button
+        type="button"
+        className={`mobile-add-fab ${showFab ? 'visible' : ''}`}
+        onClick={() => setQuickAddOpen(true)}
+        aria-label="Add my watch"
+        aria-hidden={!showFab}
+        tabIndex={showFab ? 0 : -1}
+      >
+        + Add Watch
+      </button>
 
       {toast && (
         <div className="toast" role="status">
