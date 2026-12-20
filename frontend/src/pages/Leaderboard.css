@@ -253,7 +253,7 @@
   margin-bottom: 0.85rem;
 }
 
-.desktop-view-toggle {
+.view-toggle.desktop-view-toggle {
   display: none;
 }
 
@@ -261,7 +261,7 @@
   .filter-mobile-bar {
     display: none;
   }
-  .desktop-view-toggle {
+  .view-toggle.desktop-view-toggle {
     display: inline-flex;
   }
   .filter-selects {
