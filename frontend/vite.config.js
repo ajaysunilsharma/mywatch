@@ -20,6 +20,14 @@ export default defineConfig(({ mode }) => {
         '/uploads': {
           target,
           changeOrigin: true
+        },
+        '/oauth2': {
+          target,
+          changeOrigin: true
+        },
+        '/login/oauth2': {
+          target,
+          changeOrigin: true
         }
       }
     }
