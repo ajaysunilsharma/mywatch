@@ -304,8 +304,29 @@ public class WatchService {
 
         Review savedReview = reviewRepository.save(review);
         watch.setReviewCount((watch.getReviewCount() == null ? 0 : watch.getReviewCount()) + 1);
+
+        // Promote a community wristshot to the watch's primary leaderboard image
+        // if it currently uses the default burgundy illustration or a Wikimedia Commons seed photo.
+        if (savedReview.getImageUrl() != null && !savedReview.getImageUrl().isBlank() && shouldPromoteWristshot(watch)) {
+            watch.setThumbnailUrl(savedReview.getImageUrl());
+            watch.setImageAuthor(savedReview.getAuthorName());
+            watch.setImageAuthorUrl(null);
+            watch.setImageSourceUrl(null);
+            watch.setImageLicense("Community Wristshot");
+            watch.setImageLicenseUrl(null);
+        }
+
         watchRepository.save(watch);
         return savedReview;
+    }
+
+    private boolean shouldPromoteWristshot(Watch watch) {
+        String thumb = watch.getThumbnailUrl();
+        if (thumb == null || thumb.isBlank()) {
+            return true;
+        }
+        String sourceUrl = watch.getImageSourceUrl();
+        return sourceUrl != null && sourceUrl.toLowerCase().contains("wikimedia.org");
     }
 
     @Transactional
@@ -341,6 +362,14 @@ public class WatchService {
         watchRepository.findById(review.getWatchId()).ifPresent(watch -> {
             int current = watch.getReviewCount() == null ? 0 : watch.getReviewCount();
             watch.setReviewCount(Math.max(0, current - 1));
+            if (review.getImageUrl() != null && review.getImageUrl().equals(watch.getThumbnailUrl())) {
+                watch.setThumbnailUrl(null);
+                watch.setImageAuthor(null);
+                watch.setImageAuthorUrl(null);
+                watch.setImageSourceUrl(null);
+                watch.setImageLicense(null);
+                watch.setImageLicenseUrl(null);
+            }
             watchRepository.save(watch);
         });
 

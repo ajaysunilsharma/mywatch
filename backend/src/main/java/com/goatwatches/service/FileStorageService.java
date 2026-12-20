@@ -84,14 +84,14 @@ public class FileStorageService {
             throw new IllegalArgumentException("Only JPEG, PNG, and WebP images are allowed");
         }
 
-        byte[] imageBytes = resizeImage(file);
-        String ext = resolveExtension(contentType);
+        ProcessedImage processed = resizeImage(file, contentType);
+        String ext = resolveExtension(processed.contentType());
         String fileName = UUID.randomUUID() + ext;
 
         if (isR2Enabled()) {
-            return uploadToR2(fileName, imageBytes, contentType);
+            return uploadToR2(fileName, processed.bytes(), processed.contentType());
         }
-        return storeLocally(fileName, imageBytes);
+        return storeLocally(fileName, processed.bytes());
     }
 
     public void deleteFile(String fileUrl) {
@@ -122,7 +122,9 @@ public class FileStorageService {
             && !r2SecretAccessKey.isBlank();
     }
 
-    private byte[] resizeImage(MultipartFile file) throws IOException {
+    private record ProcessedImage(byte[] bytes, String contentType) {}
+
+    private ProcessedImage resizeImage(MultipartFile file, String originalContentType) throws IOException {
         try {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             Thumbnails.of(file.getInputStream())
@@ -131,9 +133,9 @@ public class FileStorageService {
                 .outputFormat("jpg")
                 .outputQuality(0.86)
                 .toOutputStream(out);
-            return out.toByteArray();
+            return new ProcessedImage(out.toByteArray(), "image/jpeg");
         } catch (Exception e) {
-            return file.getBytes();
+            return new ProcessedImage(file.getBytes(), originalContentType);
         }
     }
 
@@ -161,6 +163,7 @@ public class FileStorageService {
             HttpRequest request = signRequest("PUT", targetUri, bytes, "image/jpeg".equalsIgnoreCase(contentType) ? "image/jpeg" : contentType);
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                log.error("R2 upload failed for {}: HTTP {} - {}", objectKey, response.statusCode(), response.body());
                 throw new IOException("R2 upload failed with HTTP " + response.statusCode());
             }
             String basePublic = !r2PublicUrl.isBlank()
@@ -215,9 +218,10 @@ public class FileStorageService {
                 + ", SignedHeaders=" + signedHeaders
                 + ", Signature=" + signature;
 
+            // Do NOT set "Host" explicitly — java.net.http.HttpClient treats it as a
+            // restricted header and automatically sends the exact host derived from uri.
             HttpRequest.Builder builder = HttpRequest.newBuilder(uri)
                 .timeout(Duration.ofSeconds(20))
-                .header("Host", host)
                 .header("x-amz-content-sha256", payloadHash)
                 .header("x-amz-date", amzDate)
                 .header("Authorization", authorization);

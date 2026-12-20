@@ -4,6 +4,8 @@ import com.goatwatches.entity.Review;
 import com.goatwatches.entity.Watch;
 import com.goatwatches.service.WatchService;
 import com.goatwatches.service.WikipediaAutofillService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -21,6 +23,8 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/watches")
 public class WatchController {
+
+    private static final Logger log = LoggerFactory.getLogger(WatchController.class);
 
     @Autowired
     private WatchService watchService;
@@ -190,6 +194,7 @@ public class WatchController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
+            log.error("Failed to create review for watch {}: {}", id, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(Map.of("error", "Failed to create review"));
         }
