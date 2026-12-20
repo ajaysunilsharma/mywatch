@@ -1,0 +1,173 @@
+.photo-uploader {
+  position: relative;
+  background: #FCFBF9;
+  border: 1.5px dashed var(--border-input, #CFC7CB);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.photo-uploader:hover {
+  border-color: var(--burgundy-600);
+  background: #FFFFFF;
+}
+
+.photo-uploader.dragging {
+  border-color: var(--burgundy-700);
+  background: var(--burgundy-soft);
+  box-shadow: 0 0 0 3px rgba(110, 20, 45, 0.12);
+}
+
+.photo-uploader-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.photo-uploader-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+  text-align: center;
+}
+
+.photo-uploader-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  width: 100%;
+  max-width: 340px;
+}
+
+.photo-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.photo-action-btn.primary {
+  background: var(--burgundy-700);
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(110, 20, 45, 0.18);
+}
+
+.photo-action-btn.primary:hover:not(:disabled) {
+  background: var(--burgundy-600);
+  transform: translateY(-1px);
+}
+
+.photo-action-btn.secondary {
+  background: #FFFFFF;
+  color: var(--burgundy-800);
+  border: 1px solid var(--border-input, #CFC7CB);
+}
+
+.photo-action-btn.secondary:hover:not(:disabled) {
+  border-color: var(--burgundy-700);
+  background: var(--burgundy-soft);
+}
+
+.photo-uploader-hint {
+  font-size: 0.77rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.photo-uploader-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0.9rem 0;
+  color: var(--burgundy-800);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.photo-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(110, 20, 45, 0.2);
+  border-top-color: var(--burgundy-700);
+  border-radius: 50%;
+  animation: photo-spin 0.7s linear infinite;
+}
+
+@keyframes photo-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.photo-uploader-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.photo-preview-img {
+  width: 76px;
+  height: 76px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  border: 1px solid var(--border-input, #CFC7CB);
+  flex-shrink: 0;
+}
+
+.photo-preview-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.photo-preview-name {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.photo-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.photo-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: #FFFFFF;
+  border: 1px solid var(--border-input, #CFC7CB);
+  padding: 0.28rem 0.6rem;
+  border-radius: var(--radius-pill);
+}
+
+.photo-chip-btn:hover:not(:disabled) {
+  border-color: var(--burgundy-700);
+  color: var(--burgundy-800);
+}
+
+.photo-chip-btn.remove {
+  color: var(--down-color);
+  border-color: rgba(180, 35, 65, 0.28);
+}
+
+.photo-chip-btn.remove:hover:not(:disabled) {
+  background: var(--down-bg);
+}

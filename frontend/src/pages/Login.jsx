@@ -9,10 +9,13 @@ const GOOGLE_AUTH_ENABLED = import.meta.env.VITE_GOOGLE_AUTH_ENABLED === 'true';
 
 function Login() {
   const location = useLocation();
+  const hasOAuthError = new URLSearchParams(location.search).has('error');
   const [username, setUsername] = useState(location.state?.email || '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(
+    hasOAuthError ? 'Google sign-in could not be completed. Please try again or sign in with email.' : ''
+  );
   const [message, setMessage] = useState('');
   const [isResetMode, setIsResetMode] = useState(false);
   const [submitting, setSubmitting] = useState(false);

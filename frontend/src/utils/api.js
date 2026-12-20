@@ -29,6 +29,11 @@ export const autofillWatch = (brand, model) =>
 
 export const verifyWatch = (id) => api.post(`/watches/${id}/verify`);
 
+export const uploadWatchPhoto = (id, formData) =>
+  api.post(`/watches/${id}/photo`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+
 export const searchWatches = (query) => {
   return api.get('/watches/search', { params: { query } });
 };

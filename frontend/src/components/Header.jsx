@@ -1,11 +1,22 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import SearchBar from './SearchBar';
 import './Header.css';
 
 function Header({ user, onLogout }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
   const closeMenu = () => setMenuOpen(false);
+
+  const handleAddWatchClick = () => {
+    closeMenu();
+    if (location.pathname === '/') {
+      window.dispatchEvent(new CustomEvent('apexdial:quick-add'));
+    } else {
+      navigate('/?add=1');
+    }
+  };
 
   return (
     <header className="header">
@@ -32,8 +43,11 @@ function Header({ user, onLogout }) {
           <nav className="nav desktop-nav">
             <Link to="/" className="nav-link">Leaderboard</Link>
             <Link to="/quiz" className="nav-link">Quiz</Link>
+            <button type="button" onClick={handleAddWatchClick} className="nav-add-btn">
+              + Add Watch
+            </button>
             {user?.role === 'ROLE_ADMIN' && (
-              <Link to="/add" className="nav-link nav-admin">+ Add Watch</Link>
+              <Link to="/add" className="nav-link nav-admin">Admin</Link>
             )}
             {user ? (
               <div className="nav-user">
@@ -69,8 +83,11 @@ function Header({ user, onLogout }) {
             <div className="mobile-links">
               <Link to="/" onClick={closeMenu} className="mobile-link">Leaderboard</Link>
               <Link to="/quiz" onClick={closeMenu} className="mobile-link">5-Question Quiz</Link>
+              <button type="button" onClick={handleAddWatchClick} className="mobile-link mobile-add-link">
+                + Add My Watch
+              </button>
               {user?.role === 'ROLE_ADMIN' && (
-                <Link to="/add" onClick={closeMenu} className="mobile-link">+ Add Watch</Link>
+                <Link to="/add" onClick={closeMenu} className="mobile-link">Admin Add Watch</Link>
               )}
               {user ? (
                 <div className="mobile-auth-row">

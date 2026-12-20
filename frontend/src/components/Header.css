@@ -84,6 +84,36 @@
   border: 1px dashed var(--border-strong);
 }
 
+.nav-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--burgundy-800);
+  background: var(--burgundy-soft);
+  border: 1px solid rgba(110, 20, 45, 0.22);
+  padding: 0.42rem 0.88rem;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.nav-add-btn:hover {
+  background: var(--burgundy-700);
+  color: #FFFFFF;
+  border-color: var(--burgundy-700);
+}
+
+.mobile-add-link {
+  text-align: left;
+  background: var(--burgundy-soft);
+  color: var(--burgundy-800);
+  font-weight: 600;
+  border: 1px solid rgba(110, 20, 45, 0.18);
+  border-radius: var(--radius-sm);
+  padding: 0.65rem 0.85rem;
+}
+
 .nav-user {
   display: flex;
   align-items: center;

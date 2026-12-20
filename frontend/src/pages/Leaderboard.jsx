@@ -86,6 +86,21 @@ function Leaderboard({ user }) {
     return () => { cancelled = true; };
   }, [filters]);
 
+  useEffect(() => {
+    if (searchParams.get('add') === '1') {
+      setQuickAddOpen(true);
+      const next = new URLSearchParams(searchParams);
+      next.delete('add');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  useEffect(() => {
+    const openQuickAdd = () => setQuickAddOpen(true);
+    window.addEventListener('apexdial:quick-add', openQuickAdd);
+    return () => window.removeEventListener('apexdial:quick-add', openQuickAdd);
+  }, []);
+
   const showToast = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(''), 3200);
@@ -126,6 +141,26 @@ function Leaderboard({ user }) {
   if (filters.q) activeChips.push({ key: 'q', label: `“${filters.q}”` });
 
   const startRank = filters.page * 24 + 1;
+
+  const rankedWatches = useMemo(() => {
+    const isVoteSort = !filters.sort || filters.sort === 'top' || filters.sort === 'votes';
+    let currentRank = startRank;
+    const enriched = watches.map((w, idx) => {
+      if (isVoteSort && idx > 0) {
+        const prev = watches[idx - 1];
+        const sameVotes =
+          (w.upvotes || 0) === (prev.upvotes || 0) &&
+          (w.downvotes || 0) === (prev.downvotes || 0);
+        if (!sameVotes) currentRank = startRank + idx;
+      } else {
+        currentRank = startRank + idx;
+      }
+      return { ...w, _rank: currentRank };
+    });
+    const counts = {};
+    enriched.forEach((w) => { counts[w._rank] = (counts[w._rank] || 0) + 1; });
+    return enriched.map((w) => ({ ...w, _isTied: isVoteSort && counts[w._rank] > 1 }));
+  }, [watches, startRank, filters.sort]);
 
   return (
     <div className="leaderboard">
@@ -183,6 +218,20 @@ function Leaderboard({ user }) {
                   {ex}
                 </button>
               ))}
+            </div>
+
+            {/* Primary Hero CTA row — above the fold on mobile & desktop */}
+            <div className="hero-actions">
+              <button
+                type="button"
+                className="btn-primary hero-add-btn"
+                onClick={() => setQuickAddOpen(true)}
+              >
+                + Add My Watch
+              </button>
+              <Link to="/quiz" className="btn-outline hero-quiz-btn">
+                Take 5-Q Quiz
+              </Link>
             </div>
 
             <div className="hero-stats">
@@ -378,7 +427,7 @@ function Leaderboard({ user }) {
                   className={layout === 'list' ? 'active' : ''}
                   onClick={() => setLayout('list')}
                 >
-                  Leaderboard
+                  List
                 </button>
               </div>
             </div>
@@ -386,9 +435,17 @@ function Leaderboard({ user }) {
 
           {/* Results */}
           {loading ? (
-            <div className="loading-screen">
-              <div className="spinner" />
-              <span>Curating leaderboard…</span>
+            <div className="watches-grid skeleton-grid" aria-label="Loading watches">
+              {[...Array(8)].map((_, i) => (
+                <div key={i} className="skeleton-card">
+                  <div className="skeleton-media shimmer" />
+                  <div className="skeleton-body">
+                    <div className="skeleton-line short shimmer" />
+                    <div className="skeleton-line shimmer" />
+                    <div className="skeleton-line med shimmer" />
+                  </div>
+                </div>
+              ))}
             </div>
           ) : watches.length === 0 ? (
             <div className="empty-state">
@@ -413,11 +470,11 @@ function Leaderboard({ user }) {
           ) : (
             <>
               <div className={layout === 'grid' ? 'watches-grid' : 'watches-list'}>
-                {watches.slice(0, 8).map((watch, idx) => (
+                {rankedWatches.slice(0, 4).map((watch) => (
                   <WatchCard
                     key={watch.id}
                     watch={watch}
-                    rank={startRank + idx}
+                    rank={watch._rank}
                     userVote={userVotes[watch.id] || 0}
                     onVoteUpdate={handleVoteUpdate}
                     onAuthRequired={showToast}
@@ -428,24 +485,24 @@ function Leaderboard({ user }) {
                 ))}
               </div>
 
-              {/* Slim mid-leaderboard community add strip */}
+              {/* Slim mid-leaderboard community add strip (placed after card #4 for mobile visibility) */}
               <div className="mid-add-strip">
                 <div className="mid-add-text">
                   <strong>Don&apos;t see your watch in the list?</strong>
                   <span>Add it in 5 seconds — just brand &amp; model, no photo required.</span>
                 </div>
                 <button type="button" className="btn-primary" onClick={() => setQuickAddOpen(true)}>
-                  + Add It Here
+                  + Add My Watch
                 </button>
               </div>
 
-              {watches.length > 8 && (
+              {rankedWatches.length > 4 && (
                 <div className={layout === 'grid' ? 'watches-grid' : 'watches-list'}>
-                  {watches.slice(8).map((watch, idx) => (
+                  {rankedWatches.slice(4).map((watch) => (
                     <WatchCard
                       key={watch.id}
                       watch={watch}
-                      rank={startRank + 8 + idx}
+                      rank={watch._rank}
                       userVote={userVotes[watch.id] || 0}
                       onVoteUpdate={handleVoteUpdate}
                       onAuthRequired={showToast}
@@ -527,6 +584,16 @@ function Leaderboard({ user }) {
           setWatches((prev) => [newWatch, ...prev]);
         }}
       />
+
+      {/* Mobile thumb-zone floating CTA */}
+      <button
+        type="button"
+        className="mobile-add-fab"
+        onClick={() => setQuickAddOpen(true)}
+        aria-label="Add my watch"
+      >
+        + Add Watch
+      </button>
 
       {toast && (
         <div className="toast" role="status">

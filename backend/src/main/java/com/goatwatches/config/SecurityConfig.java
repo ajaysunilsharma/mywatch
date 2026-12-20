@@ -69,6 +69,7 @@ public class SecurityConfig {
                 // Authenticated user interactions
                 .requestMatchers(HttpMethod.GET, "/api/watches/my-votes").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/watches").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/watches/{id}/photo").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/watches/{id}/reviews").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/watches/{id}/vote").authenticated()
                 // Public catalog browsing, filtering, duplicate check, autofill, search, details & reviews

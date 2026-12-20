@@ -263,6 +263,33 @@ public class WatchService {
     }
 
     @Transactional
+    public Watch uploadWatchPhoto(String id, MultipartFile image, Authentication authentication, boolean isAdmin) throws IOException {
+        if (image == null || image.isEmpty()) {
+            throw new IllegalArgumentException("Please select a watch photo to upload");
+        }
+        Watch watch = watchRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Watch not found"));
+
+        var currentUser = authService.getCurrentUser(authentication);
+        String username = currentUser != null && currentUser.getUsername() != null ? currentUser.getUsername() : "community";
+        boolean hasNoPhoto = watch.getThumbnailUrl() == null || watch.getThumbnailUrl().isBlank();
+        boolean isOwner = username.equalsIgnoreCase(watch.getCreatedBy());
+        boolean isWikimedia = watch.getImageSourceUrl() != null && watch.getImageSourceUrl().toLowerCase().contains("wikimedia.org");
+        if (!hasNoPhoto && !isWikimedia && !isOwner && !isAdmin) {
+            throw new SecurityException("This watch already has a community photo. Post a review with your wristshot instead!");
+        }
+
+        String imageUrl = fileStorageService.storeFile(image);
+        watch.setThumbnailUrl(imageUrl);
+        watch.setImageAuthor(username);
+        watch.setImageAuthorUrl(null);
+        watch.setImageSourceUrl(null);
+        watch.setImageLicense("Community Wristshot");
+        watch.setImageLicenseUrl(null);
+        return watchRepository.save(watch);
+    }
+
+    @Transactional
     public Optional<Watch> verifyWatch(String id) {
         return watchRepository.findById(id).map(watch -> {
             watch.setVerified(true);
