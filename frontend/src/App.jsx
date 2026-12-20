@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route, Navigate, Link } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import Header from './components/Header';
 import Leaderboard from './pages/Leaderboard';
@@ -14,6 +14,14 @@ import Privacy from './pages/Privacy';
 import Terms from './pages/Terms';
 import api from './utils/api';
 import './App.css';
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
 
 function App() {
   const [user, setUser] = useState(null);
@@ -59,6 +67,7 @@ function App() {
 
   return (
     <Router>
+      <ScrollToTop />
       <div className="app">
         {isPreAuth ? (
           <Routes>
