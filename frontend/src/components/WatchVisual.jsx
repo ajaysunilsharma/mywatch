@@ -130,20 +130,26 @@ export default function WatchVisual({ watch, className = '', showAttribution = f
         <DialIllustration style={watch?.style} brand={watch?.brand} />
       )}
 
-      {showAttribution && hasPhoto && watch?.imageSourceUrl && (
+      {showAttribution && hasPhoto && (watch?.imageSourceUrl || watch?.imageLicense === 'Community Wristshot') && (
         <div className="watch-attribution">
-          <span>Photo: </span>
-          {watch.imageAuthorUrl ? (
-            <a href={watch.imageAuthorUrl} target="_blank" rel="noopener noreferrer">
-              {watch.imageAuthor || 'Contributor'}
-            </a>
+          {watch.imageSourceUrl ? (
+            <>
+              <span>Photo: </span>
+              {watch.imageAuthorUrl ? (
+                <a href={watch.imageAuthorUrl} target="_blank" rel="noopener noreferrer">
+                  {watch.imageAuthor || 'Contributor'}
+                </a>
+              ) : (
+                <span>{watch.imageAuthor || 'Contributor'}</span>
+              )}
+              {' · '}
+              <a href={watch.imageSourceUrl} target="_blank" rel="noopener noreferrer">
+                {watch.imageLicense || 'Wikimedia Commons'}
+              </a>
+            </>
           ) : (
-            <span>{watch.imageAuthor || 'Contributor'}</span>
+            <span>Wristshot by @{watch.imageAuthor || 'community'}</span>
           )}
-          {' · '}
-          <a href={watch.imageSourceUrl} target="_blank" rel="noopener noreferrer">
-            {watch.imageLicense || 'Wikimedia Commons'}
-          </a>
         </div>
       )}
     </div>
