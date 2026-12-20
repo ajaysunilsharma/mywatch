@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, Link } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import Header from './components/Header';
 import Leaderboard from './pages/Leaderboard';
@@ -10,6 +10,8 @@ import Login from './pages/Login';
 import Signup from './pages/Signup';
 import ResetPassword from './pages/ResetPassword';
 import SetUsername from './pages/SetUsername';
+import Privacy from './pages/Privacy';
+import Terms from './pages/Terms';
 import api from './utils/api';
 import './App.css';
 
@@ -72,6 +74,8 @@ function App() {
                 <Route path="/" element={<Leaderboard user={user} />} />
                 <Route path="/watch/:id" element={<WatchDetail user={user} />} />
                 <Route path="/quiz" element={<Quiz />} />
+                <Route path="/privacy" element={<Privacy />} />
+                <Route path="/terms" element={<Terms />} />
                 <Route path="/health" element={<div className="container" style={{ padding: '2rem' }}>OK</div>} />
 
                 {/* Auth routes */}
@@ -93,6 +97,10 @@ function App() {
                 <p className="footer-note">
                   Community-ranked horology leaderboard. Seed photographs link to their Wikimedia Commons authors and licenses; user-submitted wristshots are displayed under contributor license. Background 3D renders are original unbranded artwork.
                 </p>
+                <nav className="footer-links" aria-label="Legal">
+                  <Link to="/privacy">Privacy</Link>
+                  <Link to="/terms">Terms</Link>
+                </nav>
               </div>
             </footer>
           </>
