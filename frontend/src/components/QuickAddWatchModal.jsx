@@ -225,6 +225,28 @@ function QuickAddWatchModal({ isOpen, onClose, user, brands = [], onAdded }) {
               </div>
             )}
 
+            <div className="form-group">
+              <label>
+                Wristshot Photo (optional · leave blank for burgundy dial art)
+              </label>
+              <PhotoUploader
+                idPrefix="qa-photo"
+                onFileSelect={handleImageFile}
+                onClear={handleClearImage}
+                previewUrl={preview}
+                fileName={image?.name}
+                validating={validatingImg}
+                disabled={submitting}
+              />
+            </div>
+
+            {image && (
+              <label className="ownership-check" style={{ marginBottom: '0.9rem' }}>
+                <input type="checkbox" checked={ownedAck} onChange={(e) => setOwnedAck(e.target.checked)} />
+                <span>I own the rights to this photo and grant ApexDial a license to display it.</span>
+              </label>
+            )}
+
             <div className="modal-helper-row">
               <button
                 type="button"
@@ -308,28 +330,6 @@ function QuickAddWatchModal({ isOpen, onClose, user, brands = [], onAdded }) {
                     placeholder="What makes this timepiece special?"
                   />
                 </div>
-
-                <div className="form-group">
-                  <label>
-                    Photo (optional · leave blank for our burgundy dial illustration)
-                  </label>
-                  <PhotoUploader
-                    idPrefix="qa-photo"
-                    onFileSelect={handleImageFile}
-                    onClear={handleClearImage}
-                    previewUrl={preview}
-                    fileName={image?.name}
-                    validating={validatingImg}
-                    disabled={submitting}
-                  />
-                </div>
-
-                {image && (
-                  <label className="ownership-check">
-                    <input type="checkbox" checked={ownedAck} onChange={(e) => setOwnedAck(e.target.checked)} />
-                    <span>I own the rights to this photo and grant ApexDial a license to display it.</span>
-                  </label>
-                )}
               </div>
             )}
 
