@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { getWatches, getFacets, getMyVotes } from '../utils/api';
-import { parseNaturalQuery, POPULAR_PRESETS, formatPrice } from '../utils/nlFilterParser';
+import { parseNaturalQuery, POPULAR_PRESETS, INDIA_FAVORITE_BRANDS, formatPrice } from '../utils/nlFilterParser';
 import { useCurrency } from '../utils/useCurrency';
 import WatchCard from '../components/WatchCard';
 import QuickAddWatchModal from '../components/QuickAddWatchModal';
@@ -19,7 +19,13 @@ function Leaderboard({ user }) {
   const [totalItems, setTotalItems] = useState(0);
   const [layout, setLayout] = useState('grid');
   const [nlInput, setNlInput] = useState('');
-  const [activePreset, setActivePreset] = useState('all');
+  const [activePreset, setActivePreset] = useState(() => {
+    const viewAll = searchParams.get('view') === 'all';
+    const hasFilter = ['brand', 'style', 'movement', 'country', 'minPrice', 'maxPrice', 'q'].some((k) => searchParams.get(k));
+    if (viewAll) return 'all';
+    if (hasFilter) return 'custom';
+    return 'india-favs';
+  });
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [showFab, setShowFab] = useState(false);
@@ -27,17 +33,45 @@ function Leaderboard({ user }) {
   const [toast, setToast] = useState('');
   const heroCtaRef = useRef(null);
 
-  const filters = useMemo(() => ({
-    sort: searchParams.get('sort') || 'top',
-    brand: searchParams.get('brand') || '',
-    style: searchParams.get('style') || '',
-    movement: searchParams.get('movement') || '',
-    country: searchParams.get('country') || '',
-    minPrice: searchParams.get('minPrice') || '',
-    maxPrice: searchParams.get('maxPrice') || '',
-    q: searchParams.get('q') || '',
-    page: parseInt(searchParams.get('page') || '0', 10) || 0,
-  }), [searchParams]);
+  const filters = useMemo(() => {
+    const rawBrand = searchParams.get('brand') || '';
+    const rawStyle = searchParams.get('style') || '';
+    const rawMovement = searchParams.get('movement') || '';
+    const rawCountry = searchParams.get('country') || '';
+    const rawMinPrice = searchParams.get('minPrice') || '';
+    const rawMaxPrice = searchParams.get('maxPrice') || '';
+    const rawQ = searchParams.get('q') || '';
+    const viewAll = searchParams.get('view') === 'all';
+    const hasExplicitFilter = !!(viewAll || rawBrand || rawStyle || rawMovement || rawCountry || rawMinPrice || rawMaxPrice || rawQ);
+
+    return {
+      sort: searchParams.get('sort') || 'top',
+      brand: hasExplicitFilter ? rawBrand : INDIA_FAVORITE_BRANDS,
+      style: rawStyle,
+      movement: rawMovement,
+      country: rawCountry,
+      minPrice: rawMinPrice,
+      maxPrice: rawMaxPrice,
+      q: rawQ,
+      page: parseInt(searchParams.get('page') || '0', 10) || 0,
+      _isDefaultIndia: !hasExplicitFilter,
+    };
+  }, [searchParams]);
+
+  const isForHerActive = (filters.style || '').toLowerCase() === 'dress';
+
+  const handleToggleForHer = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('page');
+    if (isForHerActive) {
+      next.delete('style');
+    } else {
+      next.set('style', 'Dress');
+      next.delete('view');
+    }
+    setSearchParams(next);
+    setActivePreset(isForHerActive && !next.get('brand') ? 'india-favs' : 'custom');
+  };
 
   const updateFilters = (patch, presetId = null) => {
     const next = new URLSearchParams(searchParams);
@@ -74,7 +108,8 @@ function Leaderboard({ user }) {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    getWatches({ ...filters, size: 24 })
+    const { _isDefaultIndia, ...apiFilters } = filters;
+    getWatches({ ...apiFilters, size: 24 })
       .then((res) => {
         if (cancelled) return;
         setWatches(res.data.watches || []);
@@ -125,7 +160,7 @@ function Leaderboard({ user }) {
   const handleNaturalSubmit = (e) => {
     e.preventDefault();
     if (!nlInput.trim()) {
-      replaceFilters({}, 'all');
+      replaceFilters({ view: 'all' }, 'all');
       return;
     }
     const parsed = parseNaturalQuery(nlInput, facets.brands || []);
@@ -133,7 +168,7 @@ function Leaderboard({ user }) {
   };
 
   const handlePresetClick = (preset) => {
-    setNlInput(preset.id === 'all' ? '' : preset.label);
+    setNlInput(preset.id === 'all' || preset.id === 'india-favs' ? '' : preset.label);
     replaceFilters(preset.filters, preset.id);
   };
 
@@ -148,8 +183,15 @@ function Leaderboard({ user }) {
   };
 
   const activeChips = [];
-  if (filters.brand) activeChips.push({ key: 'brand', label: `Brand: ${filters.brand}` });
-  if (filters.style) activeChips.push({ key: 'style', label: `Style: ${filters.style}` });
+  if (filters._isDefaultIndia) {
+    activeChips.push({ key: 'india', label: 'India Favorites' });
+  } else if (filters.brand) {
+    const label = filters.brand === INDIA_FAVORITE_BRANDS ? 'India Favorites' : `Brand: ${filters.brand}`;
+    activeChips.push({ key: 'brand', label });
+  }
+  if (filters.style) {
+    activeChips.push({ key: 'style', label: filters.style === 'Dress' ? 'For Her / Dress' : `Style: ${filters.style}` });
+  }
   if (filters.movement) activeChips.push({ key: 'movement', label: `Movement: ${filters.movement}` });
   if (filters.country) activeChips.push({ key: 'country', label: `Origin: ${filters.country}` });
   if (filters.minPrice) activeChips.push({ key: 'minPrice', label: `Min ${formatPrice(filters.minPrice, currency)}` });
@@ -313,7 +355,16 @@ function Leaderboard({ user }) {
                 onClick={() => setFiltersOpen((o) => !o)}
                 aria-expanded={filtersOpen}
               >
-                ⚙ Filters{activeChips.length > 0 ? ` (${activeChips.length})` : ''}
+                ⚙ Filters{activeChips.length > 0 && !filters._isDefaultIndia ? ` (${activeChips.length})` : ''}
+              </button>
+
+              <button
+                type="button"
+                className={`for-her-pill ${isForHerActive ? 'active' : ''}`}
+                onClick={handleToggleForHer}
+                aria-pressed={isForHerActive}
+              >
+                For Her
               </button>
 
               <div className="view-toggle" role="group" aria-label="View layout">
@@ -430,7 +481,13 @@ function Leaderboard({ user }) {
                     key={chip.key}
                     type="button"
                     className="active-chip"
-                    onClick={() => updateFilters({ [chip.key]: '' }, 'custom')}
+                    onClick={() => {
+                      if (chip.key === 'india') {
+                        replaceFilters({ view: 'all' }, 'all');
+                      } else {
+                        updateFilters({ [chip.key]: '' }, 'custom');
+                      }
+                    }}
                   >
                     {chip.label} <span>×</span>
                   </button>
@@ -441,7 +498,7 @@ function Leaderboard({ user }) {
                     className="clear-chips-btn"
                     onClick={() => {
                       setNlInput('');
-                      replaceFilters({}, 'all');
+                      replaceFilters({ view: 'all' }, 'all');
                     }}
                   >
                     Clear all
@@ -450,6 +507,15 @@ function Leaderboard({ user }) {
               </div>
 
               <div className="meta-controls">
+                <button
+                  type="button"
+                  className={`for-her-pill desktop-for-her-pill ${isForHerActive ? 'active' : ''}`}
+                  onClick={handleToggleForHer}
+                  aria-pressed={isForHerActive}
+                >
+                  For Her
+                </button>
+
                 <div className="view-toggle currency-toggle" role="group" aria-label="Currency">
                   <button
                     type="button"

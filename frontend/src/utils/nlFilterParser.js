@@ -59,7 +59,7 @@ const KNOWN_BRANDS = [
 
 const STYLE_MAP = [
   [/\b(dive|diver|divers|diving)\b/i, 'Diver'],
-  [/\b(dress|formal|classic|bauhaus)\b/i, 'Dress'],
+  [/\b(dress|formal|classic|bauhaus|for her|women|womens|women's|ladies|lady)\b/i, 'Dress'],
   [/\b(chrono|chronograph|chronographs|racing|moonwatch)\b/i, 'Chronograph'],
   [/\b(field|military|army|explorer)\b/i, 'Field'],
   [/\b(pilot|pilots|aviation|flieger|aviator)\b/i, 'Pilot'],
@@ -215,13 +215,12 @@ export function formatPrice(priceUsd, currencyOverride) {
   }).format(Number(priceUsd));
 }
 
+export const INDIA_FAVORITE_BRANDS =
+  'Titan,HMT,Fastrack,Sonata,Delhi Watch Company,Fossil,Rado,Tissot,Casio,Citizen';
+
 export const POPULAR_PRESETS = [
-  { id: 'all', label: 'All Icons', filters: {} },
-  {
-    id: 'india-favs',
-    label: 'India Favorites',
-    filters: { brand: 'Titan,HMT,Fastrack,Sonata,Delhi Watch Company,Fossil,Rado,Tissot,Casio,Citizen', sort: 'top' },
-  },
+  { id: 'india-favs', label: 'India Favorites', filters: { brand: INDIA_FAVORITE_BRANDS, sort: 'top' } },
+  { id: 'all', label: 'All Icons', filters: { view: 'all' } },
   { id: 'india-made', label: 'Made in India', filters: { country: 'India', sort: 'top' } },
   { id: 'under-500', label: 'Under $500', filters: { maxPrice: 500, sort: 'top' } },
   { id: 'under-1000', label: 'Under $1,000', filters: { maxPrice: 1000, sort: 'top' } },

@@ -346,6 +346,45 @@
   gap: 0.55rem;
 }
 
+.for-her-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.44rem 0.85rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--burgundy-700);
+  background: rgba(110, 20, 45, 0.06);
+  border: 1px solid rgba(110, 20, 45, 0.24);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.for-her-pill:hover {
+  background: rgba(110, 20, 45, 0.12);
+  border-color: var(--burgundy-600);
+}
+
+.for-her-pill.active {
+  background: var(--burgundy-700);
+  color: #FFFFFF;
+  border-color: var(--burgundy-800);
+  box-shadow: 0 4px 12px rgba(110, 20, 45, 0.22);
+}
+
+.desktop-for-her-pill {
+  display: none;
+  padding: 0.36rem 0.82rem;
+  font-size: 0.78rem;
+}
+
+@media (min-width: 860px) {
+  .desktop-for-her-pill {
+    display: inline-flex;
+  }
+}
+
 .currency-toggle button {
   padding: 0.32rem 0.62rem;
   font-size: 0.76rem;
