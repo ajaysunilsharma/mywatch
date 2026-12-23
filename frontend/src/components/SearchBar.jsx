@@ -2,12 +2,14 @@ import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { searchWatches } from '../utils/api';
 import { formatPrice } from '../utils/nlFilterParser';
+import { useCurrency } from '../utils/useCurrency';
 import WatchVisual from './WatchVisual';
 import './SearchBar.css';
 
 function SearchBar() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
+  const [currency] = useCurrency();
   const [showResults, setShowResults] = useState(false);
   const searchRef = useRef(null);
 
@@ -73,7 +75,7 @@ function SearchBar() {
                   <div className="result-brand">{watch.brand}</div>
                   <div className="result-model">{watch.model}</div>
                 </div>
-                <div className="result-price">{formatPrice(watch.priceUsd)}</div>
+                <div className="result-price">{formatPrice(watch.priceUsd, currency)}</div>
               </Link>
             ))
           ) : (

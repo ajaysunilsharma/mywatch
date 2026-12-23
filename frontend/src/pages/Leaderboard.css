@@ -340,6 +340,18 @@
   padding: 0.15rem 0.25rem;
 }
 
+.meta-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.currency-toggle button {
+  padding: 0.32rem 0.62rem;
+  font-size: 0.76rem;
+  font-family: var(--font-mono);
+}
+
 .view-toggle {
   display: inline-flex;
   background: var(--bg-subtle);

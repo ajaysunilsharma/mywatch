@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { voteWatch, deleteWatch } from '../utils/api';
 import { formatPrice } from '../utils/nlFilterParser';
+import { useCurrency } from '../utils/useCurrency';
 import WatchVisual from './WatchVisual';
 import './WatchCard.css';
 
@@ -16,6 +17,7 @@ function WatchCard({
   layout = 'grid',
 }) {
   const [voting, setVoting] = useState(false);
+  const [currency] = useCurrency();
 
   const handleVote = async (e, voteValue) => {
     e.preventDefault();
@@ -76,7 +78,7 @@ function WatchCard({
 
         <div className="watch-row-meta">
           {watch.movement && <span className="spec-chip">{watch.movement}</span>}
-          <span className="price-mono">{formatPrice(watch.priceUsd)}</span>
+          <span className="price-mono">{formatPrice(watch.priceUsd, currency)}</span>
         </div>
 
         <div className="vote-group">
@@ -118,7 +120,7 @@ function WatchCard({
               CC
             </span>
           )}
-          <div className="price-badge">{formatPrice(watch.priceUsd)}</div>
+          <div className="price-badge">{formatPrice(watch.priceUsd, currency)}</div>
         </div>
 
         <div className="watch-card-body">

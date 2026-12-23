@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { getWatches, getFacets, getMyVotes } from '../utils/api';
 import { parseNaturalQuery, POPULAR_PRESETS, formatPrice } from '../utils/nlFilterParser';
+import { useCurrency } from '../utils/useCurrency';
 import WatchCard from '../components/WatchCard';
 import QuickAddWatchModal from '../components/QuickAddWatchModal';
 import heroWatchImg from '../assets/hero-watch-swiss-3d.jpg';
@@ -22,6 +23,7 @@ function Leaderboard({ user }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [showFab, setShowFab] = useState(false);
+  const [currency, setCurrency] = useCurrency();
   const [toast, setToast] = useState('');
   const heroCtaRef = useRef(null);
 
@@ -150,8 +152,8 @@ function Leaderboard({ user }) {
   if (filters.style) activeChips.push({ key: 'style', label: `Style: ${filters.style}` });
   if (filters.movement) activeChips.push({ key: 'movement', label: `Movement: ${filters.movement}` });
   if (filters.country) activeChips.push({ key: 'country', label: `Origin: ${filters.country}` });
-  if (filters.minPrice) activeChips.push({ key: 'minPrice', label: `Min ${formatPrice(filters.minPrice)}` });
-  if (filters.maxPrice) activeChips.push({ key: 'maxPrice', label: `Under ${formatPrice(filters.maxPrice)}` });
+  if (filters.minPrice) activeChips.push({ key: 'minPrice', label: `Min ${formatPrice(filters.minPrice, currency)}` });
+  if (filters.maxPrice) activeChips.push({ key: 'maxPrice', label: `Under ${formatPrice(filters.maxPrice, currency)}` });
   if (filters.q) activeChips.push({ key: 'q', label: `“${filters.q}”` });
 
   const startRank = filters.page * 24 + 1;
@@ -285,16 +287,21 @@ function Leaderboard({ user }) {
         <div className="container">
           {/* Popular Presets */}
           <div className="presets-row" role="tablist" aria-label="Popular filters">
-            {POPULAR_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                className={`preset-pill ${activePreset === preset.id ? 'active' : ''}`}
-                onClick={() => handlePresetClick(preset)}
-              >
-                {preset.label}
-              </button>
-            ))}
+            {POPULAR_PRESETS.map((preset) => {
+              let label = preset.label;
+              if (currency === 'INR' && preset.id === 'under-500') label = 'Under ₹42k';
+              if (currency === 'INR' && preset.id === 'under-1000') label = 'Under ₹84k';
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className={`preset-pill ${activePreset === preset.id ? 'active' : ''}`}
+                  onClick={() => handlePresetClick(preset)}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
 
           {/* Crisp Structured Controls (collapsible on mobile) */}
@@ -387,13 +394,13 @@ function Leaderboard({ user }) {
                   onChange={(e) => updateFilters({ maxPrice: e.target.value }, 'custom')}
                 >
                   <option value="">Any budget</option>
-                  <option value="250">Under $250</option>
-                  <option value="500">Under $500</option>
-                  <option value="1000">Under $1,000</option>
-                  <option value="2500">Under $2,500</option>
-                  <option value="5000">Under $5,000</option>
-                  <option value="10000">Under $10,000</option>
-                  <option value="25000">Under $25,000</option>
+                  <option value="250">Under {formatPrice(250, currency)}</option>
+                  <option value="500">Under {formatPrice(500, currency)}</option>
+                  <option value="1000">Under {formatPrice(1000, currency)}</option>
+                  <option value="2500">Under {formatPrice(2500, currency)}</option>
+                  <option value="5000">Under {formatPrice(5000, currency)}</option>
+                  <option value="10000">Under {formatPrice(10000, currency)}</option>
+                  <option value="25000">Under {formatPrice(25000, currency)}</option>
                 </select>
               </label>
 
@@ -442,7 +449,25 @@ function Leaderboard({ user }) {
                 )}
               </div>
 
-              <div className="view-toggle desktop-view-toggle" role="group" aria-label="View layout">
+              <div className="meta-controls">
+                <div className="view-toggle currency-toggle" role="group" aria-label="Currency">
+                  <button
+                    type="button"
+                    className={currency === 'USD' ? 'active' : ''}
+                    onClick={() => setCurrency('USD')}
+                  >
+                    $ USD
+                  </button>
+                  <button
+                    type="button"
+                    className={currency === 'INR' ? 'active' : ''}
+                    onClick={() => setCurrency('INR')}
+                  >
+                    ₹ INR
+                  </button>
+                </div>
+
+                <div className="view-toggle desktop-view-toggle" role="group" aria-label="View layout">
                 <button
                   type="button"
                   className={layout === 'grid' ? 'active' : ''}
@@ -457,6 +482,7 @@ function Leaderboard({ user }) {
                 >
                   List
                 </button>
+              </div>
               </div>
             </div>
           </div>
