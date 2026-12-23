@@ -174,14 +174,14 @@ export function parseNaturalQuery(input, availableBrands = []) {
 }
 
 const USD_TO_INR = 84;
-const CURRENCY_KEY = 'apexdial_currency';
+const CURRENCY_KEY = 'apexdial_currency_v2';
 
 export function getCurrency() {
   try {
     const saved = localStorage.getItem(CURRENCY_KEY);
-    return saved === 'INR' ? 'INR' : 'USD';
+    return saved === 'USD' ? 'USD' : 'INR';
   } catch {
-    return 'USD';
+    return 'INR';
   }
 }
 
