@@ -4,6 +4,7 @@ import { FaCamera, FaShareAlt } from 'react-icons/fa';
 import { getWatch, getReviews, createReview, voteWatch, getMyVotes, verifyWatch, uploadWatchPhoto } from '../utils/api';
 import { validateWatchImage } from '../utils/imageValidator';
 import { formatPrice } from '../utils/nlFilterParser';
+import { useCurrency } from '../utils/useCurrency';
 import WatchVisual from '../components/WatchVisual';
 import PhotoUploader from '../components/PhotoUploader';
 import crownBgImg from '../assets/crown-detail-3d.jpg';
@@ -31,6 +32,7 @@ function WatchDetail({ user }) {
   const [toast, setToast] = useState('');
   const [toastAuth, setToastAuth] = useState(false);
   const [voting, setVoting] = useState(false);
+  const [currency] = useCurrency();
 
   // Clickable "Photo wanted" modal state
   const [photoModalOpen, setPhotoModalOpen] = useState(false);
@@ -322,7 +324,7 @@ function WatchDetail({ user }) {
             <div className="detail-specs-grid">
               <div className="spec-box">
                 <span>Approx. Price</span>
-                <strong>{formatPrice(watch.priceUsd)}</strong>
+                <strong>{formatPrice(watch.priceUsd, currency)}</strong>
               </div>
               <div className="spec-box">
                 <span>Movement</span>

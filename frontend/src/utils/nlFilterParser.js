@@ -11,6 +11,7 @@
 const KNOWN_BRANDS = [
   ['audemars piguet', 'Audemars Piguet'],
   ['vacheron constantin', 'Vacheron Constantin'],
+  ['delhi watch company', 'Delhi Watch Company'],
   ['jaeger-lecoultre', 'Jaeger-LeCoultre'],
   ['a. lange & söhne', 'A. Lange & Söhne'],
   ['patek philippe', 'Patek Philippe'],
@@ -22,11 +23,14 @@ const KNOWN_BRANDS = [
   ['breitling', 'Breitling'],
   ['blancpain', 'Blancpain'],
   ['junghans', 'Junghans'],
+  ['fastrack', 'Fastrack'],
   ['cartier', 'Cartier'],
   ['panerai', 'Panerai'],
   ['marathon', 'Marathon'],
   ['citizen', 'Citizen'],
   ['bulova', 'Bulova'],
+  ['sonata', 'Sonata'],
+  ['fossil', 'Fossil'],
   ['baltic', 'Baltic'],
   ['orient', 'Orient'],
   ['tissot', 'Tissot'],
@@ -36,12 +40,16 @@ const KNOWN_BRANDS = [
   ['tudor', 'Tudor'],
   ['casio', 'Casio'],
   ['timex', 'Timex'],
+  ['titan', 'Titan'],
   ['nomos', 'Nomos'],
   ['stowa', 'Stowa'],
   ['zenith', 'Zenith'],
+  ['rado', 'Rado'],
   ['oris', 'Oris'],
   ['sinn', 'Sinn'],
   ['laco', 'Laco'],
+  ['hmt', 'HMT'],
+  ['dwc', 'Delhi Watch Company'],
   ['iwc', 'IWC'],
   ['jlc', 'Jaeger-LeCoultre'],
   ['ap', 'Audemars Piguet'],
@@ -51,7 +59,7 @@ const KNOWN_BRANDS = [
 
 const STYLE_MAP = [
   [/\b(dive|diver|divers|diving)\b/i, 'Diver'],
-  [/\b(dress|formal|classic|bauhaus)\b/i, 'Dress'],
+  [/\b(dress|formal|classic|bauhaus|for her|women|womens|women's|ladies|lady)\b/i, 'Dress'],
   [/\b(chrono|chronograph|chronographs|racing|moonwatch)\b/i, 'Chronograph'],
   [/\b(field|military|army|explorer)\b/i, 'Field'],
   [/\b(pilot|pilots|aviation|flieger|aviator)\b/i, 'Pilot'],
@@ -71,6 +79,7 @@ const MOVEMENT_MAP = [
 ];
 
 const COUNTRY_MAP = [
+  [/\b(india|indian)\b/i, 'India'],
   [/\b(swiss|switzerland)\b/i, 'Switzerland'],
   [/\b(japan|japanese|jdm)\b/i, 'Japan'],
   [/\b(german|germany|glashütte|glashutte|bauhaus)\b/i, 'Germany'],
@@ -164,9 +173,40 @@ export function parseNaturalQuery(input, availableBrands = []) {
   return parsed;
 }
 
-export function formatPrice(priceUsd) {
+const USD_TO_INR = 84;
+const CURRENCY_KEY = 'apexdial_currency_v2';
+
+export function getCurrency() {
+  try {
+    const saved = localStorage.getItem(CURRENCY_KEY);
+    return saved === 'USD' ? 'USD' : 'INR';
+  } catch {
+    return 'INR';
+  }
+}
+
+export function setCurrency(currency) {
+  const next = currency === 'INR' ? 'INR' : 'USD';
+  try {
+    localStorage.setItem(CURRENCY_KEY, next);
+  } catch {
+    // ignore storage quota errors
+  }
+  window.dispatchEvent(new CustomEvent('apexdial:currency-change', { detail: next }));
+}
+
+export function formatPrice(priceUsd, currencyOverride) {
   if (priceUsd === null || priceUsd === undefined || Number.isNaN(Number(priceUsd))) {
     return '—';
+  }
+  const currency = currencyOverride || getCurrency();
+  if (currency === 'INR') {
+    const inr = Math.round((Number(priceUsd) * USD_TO_INR) / 50) * 50;
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits: 0,
+    }).format(inr);
   }
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
@@ -175,8 +215,13 @@ export function formatPrice(priceUsd) {
   }).format(Number(priceUsd));
 }
 
+export const INDIA_FAVORITE_BRANDS =
+  'Titan,HMT,Fastrack,Sonata,Delhi Watch Company,Fossil,Rado,Tissot,Casio,Citizen';
+
 export const POPULAR_PRESETS = [
-  { id: 'all', label: 'All Icons', filters: {} },
+  { id: 'india-favs', label: 'India Favorites', filters: { brand: INDIA_FAVORITE_BRANDS, sort: 'top' } },
+  { id: 'all', label: 'All Icons', filters: { view: 'all' } },
+  { id: 'india-made', label: 'Made in India', filters: { country: 'India', sort: 'top' } },
   { id: 'under-500', label: 'Under $500', filters: { maxPrice: 500, sort: 'top' } },
   { id: 'under-1000', label: 'Under $1,000', filters: { maxPrice: 1000, sort: 'top' } },
   { id: 'rolex', label: 'Best Rolex', filters: { brand: 'Rolex', sort: 'top' } },

@@ -16,7 +16,7 @@
 }
 
 .watch-card:hover .watch-visual-img,
-.watch-card:hover .watch-svg-art {
+.watch-card:hover .watch-concept-img {
   transform: scale(1.05);
 }
 
