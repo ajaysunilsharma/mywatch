@@ -7,10 +7,12 @@
 - **Market Split Tracker (Last 5 Actions):** 0 India / 0 Global
 
 ## Current Focus
-1. Ship IP-based geo-detection for the "India Favorites" default filter.
-2. Add a zero-friction on-site feedback widget to replace manual DMs.
-3. Seed initial organic discussions on Reddit/Instagram using custom leaderboard trivia.
-4. Start 50/50 creator outreach (video-embed swap for shoutouts).
+1. Add a zero-friction on-site feedback widget to replace manual DMs.
+2. Seed initial organic discussions on Reddit/Instagram using custom leaderboard trivia.
+3. Start 50/50 creator outreach (video-embed swap for shoutouts).
+
+## Completed Milestones
+- **2026-12-24:** Shipped `CF-IPCountry` geo-detection (`157f1f6` on `develop`) — auto-defaults `India Favorites` + `₹ INR` for Indian visitors and `All Icons` + `$ USD` globally.
 
 ## Blockers / Founder Notes
 - None yet.
