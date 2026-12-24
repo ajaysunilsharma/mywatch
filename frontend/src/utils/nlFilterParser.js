@@ -175,14 +175,32 @@ export function parseNaturalQuery(input, availableBrands = []) {
 
 const USD_TO_INR = 84;
 const CURRENCY_KEY = 'apexdial_currency_v2';
+let runtimeDefaultCurrency = null;
+
+export function hasSavedCurrency() {
+  try {
+    const saved = localStorage.getItem(CURRENCY_KEY);
+    return saved === 'USD' || saved === 'INR';
+  } catch {
+    return false;
+  }
+}
+
+export function applyGeoDefaultCurrency(currency) {
+  if (hasSavedCurrency()) return;
+  const next = currency === 'INR' ? 'INR' : 'USD';
+  runtimeDefaultCurrency = next;
+  window.dispatchEvent(new CustomEvent('apexdial:currency-change', { detail: next }));
+}
 
 export function getCurrency() {
   try {
     const saved = localStorage.getItem(CURRENCY_KEY);
-    return saved === 'USD' ? 'USD' : 'INR';
+    if (saved === 'USD' || saved === 'INR') return saved;
   } catch {
-    return 'INR';
+    // ignore storage errors
   }
+  return runtimeDefaultCurrency || 'INR';
 }
 
 export function setCurrency(currency) {

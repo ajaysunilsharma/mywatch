@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { getWatches, getFacets, getMyVotes } from '../utils/api';
-import { parseNaturalQuery, POPULAR_PRESETS, INDIA_FAVORITE_BRANDS, formatPrice } from '../utils/nlFilterParser';
+import { parseNaturalQuery, POPULAR_PRESETS, INDIA_FAVORITE_BRANDS, formatPrice, applyGeoDefaultCurrency } from '../utils/nlFilterParser';
 import { useCurrency } from '../utils/useCurrency';
+import { detectVisitorGeo, getCachedGeo } from '../utils/geo';
 import WatchCard from '../components/WatchCard';
 import QuickAddWatchModal from '../components/QuickAddWatchModal';
 import heroWatchImg from '../assets/hero-watch-swiss-3d.jpg';
@@ -18,12 +19,15 @@ function Leaderboard({ user }) {
   const [totalPages, setTotalPages] = useState(0);
   const [totalItems, setTotalItems] = useState(0);
   const [layout, setLayout] = useState('grid');
+  const [geo, setGeo] = useState(() => getCachedGeo());
   const [nlInput, setNlInput] = useState('');
   const [activePreset, setActivePreset] = useState(() => {
     const viewAll = searchParams.get('view') === 'all';
     const hasFilter = ['brand', 'style', 'movement', 'country', 'minPrice', 'maxPrice', 'q'].some((k) => searchParams.get(k));
     if (viewAll) return 'all';
     if (hasFilter) return 'custom';
+    const cached = getCachedGeo();
+    if (cached && !cached.isIndia) return 'all';
     return 'india-favs';
   });
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -33,6 +37,20 @@ function Leaderboard({ user }) {
   const [toast, setToast] = useState('');
   const heroCtaRef = useRef(null);
 
+  const hasExplicitUrlFilter = useMemo(() => {
+    const viewAll = searchParams.get('view') === 'all';
+    return !!(
+      viewAll ||
+      searchParams.get('brand') ||
+      searchParams.get('style') ||
+      searchParams.get('movement') ||
+      searchParams.get('country') ||
+      searchParams.get('minPrice') ||
+      searchParams.get('maxPrice') ||
+      searchParams.get('q')
+    );
+  }, [searchParams]);
+
   const filters = useMemo(() => {
     const rawBrand = searchParams.get('brand') || '';
     const rawStyle = searchParams.get('style') || '';
@@ -41,12 +59,11 @@ function Leaderboard({ user }) {
     const rawMinPrice = searchParams.get('minPrice') || '';
     const rawMaxPrice = searchParams.get('maxPrice') || '';
     const rawQ = searchParams.get('q') || '';
-    const viewAll = searchParams.get('view') === 'all';
-    const hasExplicitFilter = !!(viewAll || rawBrand || rawStyle || rawMovement || rawCountry || rawMinPrice || rawMaxPrice || rawQ);
+    const applyIndiaDefault = !hasExplicitUrlFilter && !!geo?.isIndia;
 
     return {
       sort: searchParams.get('sort') || 'top',
-      brand: hasExplicitFilter ? rawBrand : INDIA_FAVORITE_BRANDS,
+      brand: hasExplicitUrlFilter ? rawBrand : (applyIndiaDefault ? INDIA_FAVORITE_BRANDS : ''),
       style: rawStyle,
       movement: rawMovement,
       country: rawCountry,
@@ -54,9 +71,9 @@ function Leaderboard({ user }) {
       maxPrice: rawMaxPrice,
       q: rawQ,
       page: parseInt(searchParams.get('page') || '0', 10) || 0,
-      _isDefaultIndia: !hasExplicitFilter,
+      _isDefaultIndia: applyIndiaDefault,
     };
-  }, [searchParams]);
+  }, [searchParams, hasExplicitUrlFilter, geo]);
 
   const isForHerActive = (filters.style || '').toLowerCase() === 'dress';
 
@@ -70,7 +87,7 @@ function Leaderboard({ user }) {
       next.delete('view');
     }
     setSearchParams(next);
-    setActivePreset(isForHerActive && !next.get('brand') ? 'india-favs' : 'custom');
+    setActivePreset(isForHerActive && !next.get('brand') ? (geo?.isIndia ? 'india-favs' : 'all') : 'custom');
   };
 
   const updateFilters = (patch, presetId = null) => {
@@ -98,6 +115,19 @@ function Leaderboard({ user }) {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    detectVisitorGeo().then((resolved) => {
+      if (!active) return;
+      setGeo(resolved);
+      applyGeoDefaultCurrency(resolved.suggestedCurrency);
+      if (!hasExplicitUrlFilter) {
+        setActivePreset(resolved.isIndia ? 'india-favs' : 'all');
+      }
+    });
+    return () => { active = false; };
+  }, [hasExplicitUrlFilter]);
+
+  useEffect(() => {
     if (user) {
       getMyVotes().then((res) => setUserVotes(res.data || {})).catch(() => {});
     } else {
@@ -106,6 +136,8 @@ function Leaderboard({ user }) {
   }, [user]);
 
   useEffect(() => {
+    // Wait for geo detection once on bare "/" so we don't double-fetch the wrong default catalog
+    if (!hasExplicitUrlFilter && !geo) return;
     let cancelled = false;
     setLoading(true);
     const { _isDefaultIndia, ...apiFilters } = filters;
@@ -123,7 +155,7 @@ function Leaderboard({ user }) {
         if (!cancelled) setLoading(false);
       });
     return () => { cancelled = true; };
-  }, [filters]);
+  }, [filters, hasExplicitUrlFilter, geo]);
 
   useEffect(() => {
     if (searchParams.get('add') === '1') {

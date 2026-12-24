@@ -54,8 +54,8 @@ public class SecurityConfig {
             .addFilterAfter(new SessionValidationFilter(), SecurityContextHolderFilter.class)
             .addFilterBefore(new JsonUsernamePasswordAuthenticationFilter(objectMapper, authenticationManager), UsernamePasswordAuthenticationFilter.class)
             .authorizeHttpRequests(auth -> auth
-                // Public health & uploaded media
-                .requestMatchers(HttpMethod.GET, "/api/health", "/actuator/health", "/actuator/info", "/uploads/**").permitAll()
+                // Public health, geo hint & uploaded media
+                .requestMatchers(HttpMethod.GET, "/api/health", "/api/meta/geo", "/actuator/health", "/actuator/info", "/uploads/**").permitAll()
                 // Public auth flows (admin signup requires X-Admin-Secret verified in AuthService)
                 .requestMatchers(
                     "/api/auth/user/signup",

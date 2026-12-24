@@ -19,6 +19,8 @@ export const getWatches = (params = {}) => {
 
 export const getFacets = () => api.get('/watches/facets');
 
+export const getGeo = () => api.get('/meta/geo');
+
 export const getMyVotes = () => api.get('/watches/my-votes');
 
 export const checkDuplicateWatch = (brand, model) =>
