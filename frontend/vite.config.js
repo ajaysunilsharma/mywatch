@@ -15,7 +15,13 @@ export default defineConfig(({ mode }) => {
       proxy: {
         '/api': {
           target,
-          changeOrigin: true
+          changeOrigin: true,
+          configure: (proxy) => {
+            proxy.on('proxyReq', (proxyReq, req) => {
+              const cfCountry = req.headers['cf-ipcountry'];
+              if (cfCountry) proxyReq.setHeader('X-Apex-Country', cfCountry);
+            });
+          }
         },
         '/uploads': {
           target,

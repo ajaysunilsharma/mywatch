@@ -21,7 +21,11 @@ public class MetaController {
 
     @GetMapping("/geo")
     public ResponseEntity<Map<String, Object>> getGeo(HttpServletRequest request) {
-        String cfCountry = request.getHeader("CF-IPCountry");
+        // Prefer X-Apex-Country forwarded by dev Vite proxy so Render US server hop doesn't overwrite visitor country
+        String cfCountry = request.getHeader("X-Apex-Country");
+        if (cfCountry == null || cfCountry.isBlank()) {
+            cfCountry = request.getHeader("CF-IPCountry");
+        }
         String code = cfCountry == null ? "" : cfCountry.trim().toUpperCase(Locale.ROOT);
         boolean detected = code.length() == 2 && !"XX".equals(code) && !"T1".equals(code);
         boolean isIndia = "IN".equals(code);
