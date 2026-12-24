@@ -48,3 +48,12 @@ backend/.env
 # OS
 .DS_Store
 Thumbs.db
+
+# Daily entrepreneur loop scratch files
+entrepreneur/last_digest.md
+entrepreneur/outreach_drafts.md
+entrepreneur/test_digest.md
+
+
+# daily work
+entrepreneur/last_digest.md
